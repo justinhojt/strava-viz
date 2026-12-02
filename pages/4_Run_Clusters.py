@@ -10,9 +10,9 @@ from sklearn.preprocessing import StandardScaler
 
 import config
 from utils.data_loader import get_summary
-from utils.functions import get_steady_runs, name_clusters
+from utils.functions import get_steady_runs, name_clusters, rolling_average
 from utils.plots import get_theme, plot_cluster_efficiency, plot_silhouette
-from utils.ui import styled_table, setup_page
+from utils.ui import setup_page, styled_table
 
 PACE = 'Average Grade Adjusted Pace'
 CLUSTER = 'Cluster Name'
@@ -35,12 +35,12 @@ def score_clusters(X, max_k):
 # % change in mean efficiency: last 90 days vs the 90 days before, per cluster
 def recent_change(points):
     window = pd.Timedelta(days=RECENT_DAYS)
-    cutoff = points['Date'].max() - window
-    recent = points[points['Date'] > cutoff]
-    previous = points[(points['Date'] > cutoff - window) & (points['Date'] <= cutoff)]
+    cutoff = points['run_time'].max() - window
+    recent = points[points['run_time'] > cutoff]
+    previous = points[(points['run_time'] > cutoff - window) & (points['run_time'] <= cutoff)]
 
-    recent_stats = recent.groupby(CLUSTER)['Efficiency ratio'].agg(['mean', 'size'])
-    previous_stats = previous.groupby(CLUSTER)['Efficiency ratio'].agg(['mean', 'size'])
+    recent_stats = recent.groupby(CLUSTER)['aero_ratio'].agg(['mean', 'size'])
+    previous_stats = previous.groupby(CLUSTER)['aero_ratio'].agg(['mean', 'size'])
     both = recent_stats.join(previous_stats, lsuffix='_recent', rsuffix='_previous', how='inner')
     both = both[(both['size_recent'] >= 3) & (both['size_previous'] >= 3)]    # need enough runs per window
     return (both['mean_recent'] / both['mean_previous'] - 1) * 100
@@ -85,8 +85,7 @@ k = st.segmented_control(
 
 runs['Cluster'] = assignments[k]
 runs[CLUSTER] = runs['Cluster'].map(name_clusters(runs))
-runs['Efficiency ratio'] = runs['aero_ratio']
-runs['Date'] = runs['Activity Date']
+runs['run_time'] = runs['Activity Date']
 
 # ---------- Cluster profiles ----------
 theme = get_theme()
@@ -98,7 +97,7 @@ profiles = (
         **{
             'Distance (km)': ('distance_km', 'mean'),
             'Avg HR (bpm)': ('Average Heart Rate', 'mean'),
-            'Efficiency ratio': ('Efficiency ratio', 'mean'),
+            'Efficiency ratio': ('aero_ratio', 'mean'),
         },
     )
     .sort_values('Distance (km)')
@@ -127,13 +126,14 @@ st.caption(
 
 # ---------- Efficiency over time ----------
 st.header('Efficiency over time by cluster')
-points = runs[['Date', CLUSTER, 'Efficiency ratio']].dropna()
+points = runs[['run_time', CLUSTER, 'aero_ratio']].dropna()
 
 if points.empty:
     st.info('No clustered runs have both a date and an efficiency value.')
 else:
     focus = st.selectbox('Highlight cluster', ['All clusters', *profiles[CLUSTER]])
-    shown = points if focus == 'All clusters' else points[points[CLUSTER] == focus]
+    shown = (points if focus == 'All clusters' else points[points[CLUSTER] == focus]).copy()
+    shown['rolling_ratio'] = rolling_average(shown, 'aero_ratio', 'run_time', group_col=CLUSTER)
 
     change = recent_change(shown)
     if change.empty:
@@ -151,9 +151,9 @@ else:
         plot_cluster_efficiency(shown, colors, theme=theme), width='stretch',
     )
     st.caption(
-    'Dots are individual runs. Lines are 42-day rolling averages per cluster. '
-    'Efficiency here is raw and not weather-adjusted, so changes over time, including the '
-    '90-day comparison above, may partly reflect hotter or cooler conditions rather than fitness.'
+        'Dots are individual runs. Lines are 42-day rolling averages per cluster. '
+        'Efficiency here is raw and not weather-adjusted, so changes over time, including the '
+        '90-day comparison above, may partly reflect hotter or cooler conditions rather than fitness.'
     )
 
 # ---------- Choosing k ----------
