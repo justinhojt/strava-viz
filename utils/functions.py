@@ -1,44 +1,44 @@
-import streamlit as st
-import pandas as pd
 import numpy as np
+import pandas as pd
+import streamlit as st
 
 import config
 
-# Calculates cumulative TRIMP score using time-series data
-def calc_trimps(df, hr_max=config.DEFAULT_HR_MAX, hr_rest=config.DEFAULT_HR_REST, gender=config.DEFAULT_GENDER):
+
+def calc_trimps(
+    df,
+    hr_max=config.DEFAULT_HR_MAX,
+    hr_rest=config.DEFAULT_HR_REST,
+    gender=config.DEFAULT_GENDER,
+):
     if df.empty or 'heart_rate' not in df or 'timestamp' not in df:
         return 0.0
 
-    # Calculates the time elapsed between consecutive heart rate readings in minutes
-    delta_t_minutes = pd.to_datetime(df['timestamp']).diff().dt.total_seconds().fillna(1.0) / 60.0
-    
-    hr = pd.to_numeric(df['heart_rate'], errors='coerce').ffill().bfill()    # Coerce, forward fill and backward fill ensure no NaN values
-    delta_hr = (hr - hr_rest) / (hr_max - hr_rest)
-    delta_hr = delta_hr.clip(0.0, 1.0)
-    
+    delta_t_minutes = (
+        pd.to_datetime(df['timestamp']).diff().dt.total_seconds()
+        .fillna(1.0).clip(upper=config.MAX_GAP_SECONDS) / 60.0
+    )
+    hr = pd.to_numeric(df['heart_rate'], errors='coerce').ffill().bfill()
+    delta_hr = hrr_fraction(hr, hr_max, hr_rest).clip(0.0, 1.0)
+
     if gender.lower() == 'male':
-        y = 0.64 * np.exp(1.92 * delta_hr)
+        weight = 0.64 * np.exp(1.92 * delta_hr)
     else:
-        y = 0.86 * np.exp(1.67 * delta_hr)
-        
-    row_trimp = delta_t_minutes * delta_hr * y
-    
-    return float(row_trimp.sum())
+        weight = 0.86 * np.exp(1.67 * delta_hr)
 
-# TRIMP score fetcher, adjusts for workout
+    return float((delta_t_minutes * delta_hr * weight).sum())
+
+
 def get_trimp_for_row(row, time_series_df=None):
-    trimp = 0.0
-    
-    if time_series_df is not None and not time_series_df.empty:
-        trimp = calc_trimps(time_series_df)
-        
-    # Default to 40 TRIMP score/h as heart rate data underestimates weightlifting efforts
-    if row['Activity Type'] in ['Workout', 'Weight Training']:
-        return (row['Moving Time']/3600) * 40 
-            
-    return trimp
+    if row['Activity Type'] in config.STRENGTH_TYPES:
+        return (row['Moving Time'] / 3600) * config.STRENGTH_TRIMP_PER_HOUR
 
-# Parses all granular data
+    if time_series_df is not None and not time_series_df.empty:
+        return calc_trimps(time_series_df)
+
+    return 0.0
+
+
 @st.cache_data
 def parse_granular(df):
     daily = df.groupby(df['Activity Date'].dt.normalize())['trimp'].sum()
@@ -47,53 +47,62 @@ def parse_granular(df):
     if daily.empty:
         return pd.DataFrame(columns=['Date', 'trimps', 'CTL', 'ATL', 'TSB'])
 
-    full_range = pd.date_range(daily.index.min(), pd.Timestamp.now(tz=config.TIMEZONE_TARGET).tz_localize(None).normalize())
+    full_range = pd.date_range(daily.index.min(), daily.index.max())
     trimps = daily.reindex(full_range, fill_value=0).rename_axis('Date').reset_index()
 
-    trimps['CTL'] = trimps['trimps'].ewm(alpha=1/config.CTL_DAY_SPAN, adjust=False).mean()
-    trimps['ATL'] = trimps['trimps'].ewm(alpha=1/config.ATL_DAY_SPAN, adjust=False).mean()
+    trimps['CTL'] = trimps['trimps'].ewm(alpha=1 / config.CTL_DAY_SPAN, adjust=False).mean()
+    trimps['ATL'] = trimps['trimps'].ewm(alpha=1 / config.ATL_DAY_SPAN, adjust=False).mean()
     trimps['TSB'] = (trimps['CTL'].shift(1) - trimps['ATL'].shift(1)).fillna(0)
     return trimps
 
-# Computes heat index (Rothfusz regression) to collapse temp + humidity into a single
-# physiologically-meaningful, non-collinear feature that encodes their interaction
+
 def compute_heat_index(temp_c, rh):
-    temp_f = temp_c * 9 / 5 + 32
-    
-    # Simple formula, valid across the full range but most accurate <80°F (26.7°C)
+    """Calculate the NWS heat index in Celsius from Celsius and percent humidity."""
+    temp_f = np.asarray(temp_c, dtype=float) * 9 / 5 + 32
+    rh = np.asarray(rh, dtype=float)
+
     hi_simple = 0.5 * (temp_f + 61.0 + (temp_f - 68.0) * 1.2 + rh * 0.094)
-    
-    # Rothfusz regression, only valid/accurate >=80°F (26.7°C)
+    hi_screen = (temp_f + hi_simple) / 2
+
     hi_rothfusz = (
-        -42.379 + 2.049 * temp_f + 10.143 * rh - 0.225 * temp_f * rh
-        - 6.838e-3 * temp_f**2 - 5.482e-2 * rh**2
-        + 1.22874e-3 * temp_f**2 * rh + 8.528e-4 * temp_f * rh**2
+        -42.379 + 2.04901523 * temp_f + 10.14333127 * rh - 0.22475541 * temp_f * rh
+        - 0.00683783 * temp_f**2 - 0.05481717 * rh**2
+        + 0.00122874 * temp_f**2 * rh + 0.00085282 * temp_f * rh**2
         - 1.99e-6 * temp_f**2 * rh**2
     )
-    
-    hi_f = np.where((temp_f + hi_simple) / 2 >= 80, hi_rothfusz, hi_simple)
+
+    low_humidity = (rh < 13) & (temp_f >= 80) & (temp_f <= 112)
+    # np.where evaluates both branches, so keep the square-root input valid.
+    dry_factor = np.sqrt(np.maximum(0, (17 - np.abs(temp_f - 95)) / 17))
+    dry_adjustment = np.where(low_humidity, (13 - rh) / 4 * dry_factor, 0.0)
+
+    high_humidity = (rh > 85) & (temp_f >= 80) & (temp_f <= 87)
+    humid_adjustment = np.where(high_humidity, (rh - 85) / 10 * (87 - temp_f) / 5, 0.0)
+
+    hi_f = np.where(
+        hi_screen >= 80,
+        hi_rothfusz - dry_adjustment + humid_adjustment,
+        hi_screen,
+    )
     return (hi_f - 32) * 5 / 9
 
-# Returns valid steady-state runs with %HRR and the raw aerobic efficiency ratio
+
 def get_steady_runs(summary_df):
-    runs = summary_df[(summary_df['Activity Type'] == 'Run') & 
-                      (summary_df['workout_style'] == 'Steady State')].copy()
-    
-    # Filter for valid pacing/HR and minimum moving time (15 min)
-    runs = runs[(runs['Average Grade Adjusted Pace'] > 0) & 
-                (runs['Average Heart Rate'] > 0) & 
-                (runs['Moving Time'] >= 900)]
-    
-    # Heart Rate Reserve corrects for the resting HR offset
-    hr_rest = config.DEFAULT_HR_REST
-    hr_max = config.DEFAULT_HR_MAX
-    runs['hrr'] = (runs['Average Heart Rate'] - hr_rest) / (hr_max - hr_rest)
-    runs = runs[runs['hrr'] > 0.05]    # Removes likely sensor errors
-    
+    runs = summary_df.loc[
+        (summary_df['Activity Type'] == 'Run') & (summary_df['workout_style'] == 'Steady State')
+    ]
+    runs = runs.loc[
+        (runs['Average Grade Adjusted Pace'] > 0)
+        & (runs['Average Heart Rate'] > 0)
+        & (runs['Moving Time'] >= config.STEADY_MIN_MOVING_SECONDS)
+    ].copy()
+
+    runs['hrr'] = hrr_fraction(runs['Average Heart Rate'])
+    runs = runs.loc[runs['hrr'] > config.MIN_HRR_FRACTION].copy()
     runs['aero_ratio'] = runs['Average Grade Adjusted Pace'] / runs['hrr']
     return runs
 
-# Names each cluster from its average distance and effort vs the overall median
+
 def name_clusters(df):
     med_dist = df['distance_km'].median()
     med_hrr = df['hrr'].median()
@@ -105,9 +114,9 @@ def name_clusters(df):
         effort = 'hard' if row['hrr'] > med_hrr else 'easy'
         names[c] = f'{length} & {effort}'
 
-    # If two clusters get the same name, add the cluster number so the legend stays unique
     counts = pd.Series(names).value_counts()
     return {c: n if counts[n] == 1 else f'{n} (#{c})' for c, n in names.items()}
+
 
 def clean_numeric(values):
     if isinstance(values, pd.DataFrame):
