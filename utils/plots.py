@@ -224,9 +224,12 @@ def plot_hr_zones(zone_counts, labels, *, theme):
 
 # ---------- Aerobic efficiency ----------
 def plot_aero(runs, *, theme):
-    """`runs` needs: Date, Efficiency ratio, Rolling average."""
+    """`runs` needs: run_time, aero_ratio, rolling_ratio."""
     average_label = f'{config.BASELINE_LABEL} average'
-    trend = runs.drop_duplicates('Date', keep='last')
+    trend = (
+        runs.sort_values('run_time', kind='stable')
+        .drop_duplicates('run_time', keep='last')
+    )
 
     series = alt.Color(
         'Series:N',
@@ -236,7 +239,7 @@ def plot_aero(runs, *, theme):
         ),
         legend=alt.Legend(title=None),
     )
-    x = alt.X('Date:T', title=None,
+    x = alt.X('run_time:T', title=None,
               axis=alt.Axis(format='%b %Y', tickCount=7, labelAngle=0, grid=False))
     y_axis = alt.Axis(titleAngle=0, titleAlign='left', titleX=0, titleY=-10)
     scale = alt.Scale(zero=False)
@@ -247,11 +250,11 @@ def plot_aero(runs, *, theme):
         .mark_circle(size=32, opacity=0.45)
         .encode(
             x=x,
-            y=alt.Y('Efficiency ratio:Q', scale=scale, axis=y_axis),
+            y=alt.Y('aero_ratio:Q', title='Efficiency ratio', scale=scale, axis=y_axis),
             color=series,
             tooltip=[
-                alt.Tooltip('Date:T', title='Run date', format='%d %b %Y'),
-                alt.Tooltip('Efficiency ratio:Q', format='.2f'),
+                alt.Tooltip('run_time:T', title='Run date', format='%d %b %Y'),
+                alt.Tooltip('aero_ratio:Q', title='Efficiency ratio', format='.2f'),
             ],
         )
     )
@@ -261,11 +264,11 @@ def plot_aero(runs, *, theme):
         .mark_line(strokeWidth=2.8, point=alt.OverlayMarkDef(size=13, filled=True))
         .encode(
             x=x,
-            y=alt.Y('Rolling average:Q', title='Efficiency ratio', scale=scale, axis=y_axis),
+            y=alt.Y('rolling_ratio:Q', title='Efficiency ratio', scale=scale, axis=y_axis),
             color=series,
             tooltip=[
-                alt.Tooltip('Date:T', title='Run date', format='%d %b %Y'),
-                alt.Tooltip('Rolling average:Q', title=average_label, format='.2f'),
+                alt.Tooltip('run_time:T', title='Run date', format='%d %b %Y'),
+                alt.Tooltip('rolling_ratio:Q', title=average_label, format='.2f'),
             ],
         )
     )
@@ -412,11 +415,11 @@ def plot_tsb_zones(days, selected_date=None, *, theme):
 
 # ---------- Run clusters ----------
 def plot_cluster_efficiency(points, colors, *, theme):
-    """`points` needs: Date, Efficiency ratio, Cluster Name, Rolling average."""
+    """`points` needs: run_time, aero_ratio, rolling_ratio, Cluster Name."""
     average_label = f'{config.BASELINE_LABEL} average'
     trend = (
-        points.sort_values('Date', kind='stable')
-        .drop_duplicates([CLUSTER, 'Date'], keep='last')
+        points.sort_values('run_time', kind='stable')
+        .drop_duplicates([CLUSTER, 'run_time'], keep='last')
     )
 
     active = set(points[CLUSTER])
@@ -426,29 +429,29 @@ def plot_cluster_efficiency(points, colors, *, theme):
         scale=alt.Scale(domain=names, range=[colors[name] for name in names]),
         legend=alt.Legend(symbolType='square', symbolOpacity=1),
     )
-    x = alt.X('Date:T', title=None,
+    x = alt.X('run_time:T', title=None,
               axis=alt.Axis(format='%b %Y', tickCount=7, labelAngle=0,
                             labelOverlap='greedy', grid=False))
     y_scale = alt.Scale(zero=False)
 
     dots = alt.Chart(points).mark_circle(size=33, opacity=0.40).encode(
         x=x,
-        y=alt.Y('Efficiency ratio:Q', scale=y_scale),
+        y=alt.Y('aero_ratio:Q', title='Efficiency ratio', scale=y_scale),
         color=color,
         tooltip=[
-            alt.Tooltip('Date:T', format='%d %b %Y'),
+            alt.Tooltip('run_time:T', title='Run date', format='%d %b %Y'),
             alt.Tooltip(f'{CLUSTER}:N'),
-            alt.Tooltip('Efficiency ratio:Q', format='.2f'),
+            alt.Tooltip('aero_ratio:Q', title='Efficiency ratio', format='.2f'),
         ],
     )
     lines = alt.Chart(trend).mark_line(strokeWidth=2.6).encode(
         x=x,
-        y=alt.Y('Rolling average:Q', title='Efficiency ratio', scale=y_scale),
+        y=alt.Y('rolling_ratio:Q', title='Efficiency ratio', scale=y_scale),
         color=color,
         tooltip=[
-            alt.Tooltip('Date:T', format='%d %b %Y'),
+            alt.Tooltip('run_time:T', title='Run date', format='%d %b %Y'),
             alt.Tooltip(f'{CLUSTER}:N'),
-            alt.Tooltip('Rolling average:Q', title=average_label, format='.2f'),
+            alt.Tooltip('rolling_ratio:Q', title=average_label, format='.2f'),
         ],
     )
     return style_chart(dots + lines, theme, height=H['tall'])
