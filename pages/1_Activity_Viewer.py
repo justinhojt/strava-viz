@@ -98,7 +98,7 @@ st.sidebar.header('Activity filter')
 selected_type = st.sidebar.selectbox('Activity type', activity_types)
 sessions = summary[summary['Activity Type'] == selected_type].reset_index(drop=True)
 
-dates = pd.to_datetime(sessions['Activity Date'], format='mixed', errors='coerce')
+dates = sessions['Activity Date']
 names = sessions['Activity Name'].fillna('Untitled activity')
 choices = dates.dt.strftime('%Y-%m-%d').fillna('Date unavailable') + ' · ' + names
 
@@ -126,7 +126,7 @@ if recorded.empty:
 
 trimp = get_trimp_for_row(session, recorded)
 metrics, metric_columns = build_metrics(session, selected_type, trimp)
-series = prepare_series(recorded)
+series = prepare_series(recorded, utc=True)
 
 has_hr = 'heart_rate' in series and series['heart_rate'].notna().any()
 has_elevation = 'elevation' in series and series['elevation'].notna().any()
