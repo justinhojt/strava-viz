@@ -148,14 +148,14 @@ if has_hr:
 with time_in_zones.container(border=True):
     st.markdown('## Time in heart rate zones')
     if has_hr:
-        st.altair_chart(plot_hr_zones(zone_minutes, labels, theme=theme), width='stretch', theme=theme)
+        st.altair_chart(plot_hr_zones(zone_minutes, labels, theme=theme), width='stretch')
     else:
         st.caption('No timed heart rate data for this session.')
 
 if has_hr:
     st.markdown('## Heart rate')
-    st.altair_chart(plot_hr_series(series, bands=bands, theme=theme), width='stretch', theme=theme)
+    st.altair_chart(plot_hr_series(series, bands=bands, theme=theme), width='stretch')
 
 if has_elevation:
     st.markdown('## Elevation')
-    st.altair_chart(plot_ele_series(series, theme=theme), width='stretch', theme=theme)
+    st.altair_chart(plot_ele_series(series, theme=theme), width='stretch')
