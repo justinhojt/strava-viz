@@ -11,8 +11,8 @@ from sklearn.preprocessing import StandardScaler
 import config
 from utils.data_loader import get_summary
 from utils.functions import get_steady_runs, name_clusters, rolling_average
-from utils.plots import get_theme, plot_cluster_efficiency, plot_silhouette
-from utils.ui import setup_page, styled_table
+from utils.plots import plot_cluster_efficiency, plot_silhouette
+from utils.ui import setup_page, styled_table, get_theme
 
 PACE = 'Average Grade Adjusted Pace'
 CLUSTER = 'Cluster Name'
@@ -47,6 +47,8 @@ def recent_change(points):
 
 
 setup_page()
+theme = get_theme()
+
 st.title('Run Clusters')
 st.caption('Steady-state runs grouped by distance, grade-adjusted pace, and heart-rate reserve.')
 
