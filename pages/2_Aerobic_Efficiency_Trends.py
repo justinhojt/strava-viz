@@ -12,6 +12,7 @@ from utils.functions import (
     compute_heat_index,
     get_steady_runs,
     heart_rate_reserve,
+    rolling_average,
 )
 from utils.plots import get_theme, plot_aero, plot_heat_effect, plot_prediction_error
 from utils.ui import metric_cards, styled_table, setup_page
@@ -67,12 +68,12 @@ theme = get_theme()
 
 # ---------- Prepare eligible runs ----------
 eligible = steady_runs.copy()
-eligible['cv_time'] = eligible['Activity Date']
+eligible['run_time'] = eligible['Activity Date']
 eligible['duration_min'] = clean_numeric(eligible['Moving Time']) / 60
 
 numeric_cols = [PACE, 'hrr', *WEATHER]
 eligible[numeric_cols] = clean_numeric(eligible.reindex(columns=numeric_cols))
-eligible = eligible.dropna(subset=['cv_time', PACE, 'hrr', 'duration_min'])
+eligible = eligible.dropna(subset=['run_time', PACE, 'hrr', 'duration_min'])
 
 # Runs with usable weather, in chronological order
 ml_df = eligible.dropna(subset=WEATHER).copy()
@@ -81,11 +82,11 @@ if not ml_df.empty:
         pd.Series(compute_heat_index(ml_df[WEATHER[0]], ml_df[WEATHER[1]]), index=ml_df.index)
     )
     ml_df = ml_df.dropna(subset=['heat_index'])
-ml_df = ml_df.sort_values('cv_time', kind='stable')
+ml_df = ml_df.sort_values('run_time', kind='stable')
 
 n_samples = len(ml_df)
 n_splits = config.ML_CV_SPLITS
-timestamp_ids, timestamps = pd.factorize(ml_df['cv_time'])
+timestamp_ids, timestamps = pd.factorize(ml_df['run_time'])
 model_trained = False
 
 # ---------- Time-series CV, final fit, weather adjustment ----------
@@ -165,8 +166,8 @@ else:
 
 runs = (
     display_runs.assign(aero_ratio=clean_numeric(display_runs['aero_ratio']))
-    .dropna(subset=['cv_time', 'aero_ratio'])
-    .sort_values('cv_time', kind='stable')[['cv_time', 'aero_ratio']]
+    .dropna(subset=['run_time', 'aero_ratio'])
+    .sort_values('run_time', kind='stable')[['run_time', 'aero_ratio']]
     .copy()
 )
 
@@ -174,12 +175,12 @@ runs = (
 latest_ratio = change = np.nan
 if not runs.empty:
     window = pd.Timedelta(config.BASELINE_WINDOW)
-    runs['rolling_ratio'] = runs.rolling(config.BASELINE_WINDOW, on='cv_time')['aero_ratio'].mean()
+    runs['rolling_ratio'] = rolling_average(runs, 'aero_ratio', 'run_time')
     latest_ratio = runs['rolling_ratio'].iloc[-1]
 
-    reference_date = runs['cv_time'].iloc[-1] - pd.DateOffset(months=6)
+    reference_date = runs['run_time'].iloc[-1] - pd.DateOffset(months=6)
     previous = runs.loc[
-        runs['cv_time'].gt(reference_date - window) & runs['cv_time'].le(reference_date),
+        runs['run_time'].gt(reference_date - window) & runs['run_time'].le(reference_date),
         'aero_ratio',
     ].mean()
     if pd.notna(previous) and previous > 0:
