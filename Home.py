@@ -92,7 +92,7 @@ with trend:
         st.caption('No dated distance records in this view.')
     else:
         months = pd.period_range(archive_start, archive_end, freq='M').to_timestamp()
-        st.altair_chart(plot_monthly_distance(dated_distances, months), width='stretch', theme=theme)
+        st.altair_chart(plot_monthly_distance(dated_distances, months, theme=theme), width='stretch')
 
 with mix:
     st.markdown('## Activity mix')
