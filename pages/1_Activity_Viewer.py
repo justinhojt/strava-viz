@@ -11,6 +11,8 @@ from utils.plots import (
     plot_hr_series,
     plot_hr_zones,
 )
+from utils.ui import setup_page
+
 
 MAX_GAP_SECONDS = 10  # gaps longer than this are treated as auto-pause
 
