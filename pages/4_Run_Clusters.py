@@ -86,9 +86,7 @@ k = st.segmented_control(
 runs['Cluster'] = assignments[k]
 runs[CLUSTER] = runs['Cluster'].map(name_clusters(runs))
 runs['Efficiency ratio'] = runs['aero_ratio']
-runs['Date'] = pd.to_datetime(
-    runs['Activity Date'], format='mixed', errors='coerce', utc=True,
-)
+runs['Date'] = runs['Activity Date']
 
 # ---------- Cluster profiles ----------
 theme = get_theme()
