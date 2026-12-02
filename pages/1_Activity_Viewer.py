@@ -126,7 +126,7 @@ if recorded.empty:
 
 trimp = get_trimp_for_row(session, recorded)
 metrics, metric_columns = build_metrics(session, selected_type, trimp)
-series = prepare_series(recorded, utc=True)
+series = prepare_series(recorded)
 
 has_hr = 'heart_rate' in series and series['heart_rate'].notna().any()
 has_elevation = 'elevation' in series and series['elevation'].notna().any()
