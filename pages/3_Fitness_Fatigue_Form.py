@@ -3,8 +3,8 @@ import streamlit as st
 
 import config
 from utils.data_loader import get_summary
-from utils.functions import parse_granular
-from utils.plots import filter_to_last_activity, plot_fitness_fatigue, plot_tsb_zones
+from utils.functions import parse_granular, filter_to_last_activity
+from utils.plots import plot_fitness_fatigue, plot_tsb_zones
 from utils.ui import metric_card, setup_page, get_theme
 
 RANGES = {'3 months': 3, '6 months': 6, '1 year': 12, 'All': None}
