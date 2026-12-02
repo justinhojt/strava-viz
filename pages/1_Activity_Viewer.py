@@ -3,7 +3,7 @@ import streamlit as st
 
 import config
 from utils.data_loader import get_summary, load_recording
-from utils.functions import get_trimp_for_row
+from utils.functions import get_trimp_for_row, format_clock
 from utils.plots import (
     format_clock,
     get_theme,
@@ -11,7 +11,7 @@ from utils.plots import (
     plot_hr_series,
     plot_hr_zones,
 )
-from utils.ui import setup_page
+from utils.ui import setup_page, get_theme
 
 
 MAX_GAP_SECONDS = 10  # gaps longer than this are treated as auto-pause
@@ -147,14 +147,14 @@ if has_hr:
 with time_in_zones.container(border=True):
     st.markdown('## Time in heart rate zones')
     if has_hr:
-        st.altair_chart(plot_hr_zones(zone_minutes, labels, theme=theme), width='stretch')
+        st.altair_chart(plot_hr_zones(zone_minutes, labels, theme=theme), width='stretch', theme=theme)
     else:
         st.caption('No timed heart rate data for this session.')
 
 if has_hr:
     st.markdown('## Heart rate')
-    st.altair_chart(plot_hr_series(series, bands=bands, theme=theme), width='stretch')
+    st.altair_chart(plot_hr_series(series, bands=bands, theme=theme), width='stretch', theme=theme)
 
 if has_elevation:
     st.markdown('## Elevation')
-    st.altair_chart(plot_ele_series(series, theme=theme), width='stretch')
+    st.altair_chart(plot_ele_series(series, theme=theme), width='stretch', theme=theme)
