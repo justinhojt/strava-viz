@@ -6,7 +6,6 @@ from utils.data_loader import get_summary, load_recording
 from utils.functions import get_trimp_for_row, format_clock
 from utils.plots import (
     format_clock,
-    get_theme,
     plot_ele_series,
     plot_hr_series,
     plot_hr_zones,
@@ -87,6 +86,8 @@ def build_metrics(session, selected_type, trimp):
     ], 3
 
 setup_page()
+theme = get_theme()
+
 # ---------- Sidebar: choose activity ----------
 summary = get_summary()
 activity_types = summary['Activity Type'].dropna().unique() if not summary.empty else []
