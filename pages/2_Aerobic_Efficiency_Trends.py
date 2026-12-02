@@ -14,8 +14,8 @@ from utils.functions import (
     heart_rate_reserve,
     rolling_average,
 )
-from utils.plots import get_theme, plot_aero, plot_heat_effect, plot_prediction_error
-from utils.ui import metric_cards, styled_table, setup_page
+from utils.plots import plot_aero, plot_heat_effect, plot_prediction_error
+from utils.ui import metric_cards, styled_table, setup_page, get_theme
 
 
 PACE = 'Average Grade Adjusted Pace'
