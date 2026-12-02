@@ -22,7 +22,7 @@ def column_sum(df, column):
 
 
 setup_page()
-
+theme = get_theme()
 
 # Load data (cached in session state, shared with the other pages)
 data = get_summary()
