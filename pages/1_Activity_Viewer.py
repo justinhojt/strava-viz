@@ -5,7 +5,6 @@ import config
 from utils.data_loader import get_summary, load_recording
 from utils.functions import get_trimp_for_row, format_clock
 from utils.plots import (
-    format_clock,
     plot_ele_series,
     plot_hr_series,
     plot_hr_zones,
