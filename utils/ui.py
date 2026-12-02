@@ -57,3 +57,13 @@ def setup_page(title='Strava Analytics'):
     }
     </style>
     ''')
+
+
+def get_theme():
+    base = st.get_option('theme.base') or 'light'
+    mode = st.context.theme.type or base
+    colors = config.CHART_NEUTRALS[mode]
+    text = st.get_option(f'theme.{mode}.textColor')
+    if text is None and mode == base:
+        text = st.get_option('theme.textColor')
+    return {**colors, 'text': text or colors['text']}
