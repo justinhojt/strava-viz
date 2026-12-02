@@ -69,16 +69,6 @@ STRENGTH_TRIMP_PER_HOUR = 40              # Flat TRIMP/h, since HR underestimate
 CTL_DAY_SPAN = 42                         # Fitness (EWMA span, days)
 ATL_DAY_SPAN = 7                          # Fatigue (EWMA span, days)
 
-TSB_ZONE_COLORS = {
-    'Fresh / Recovery': '#38784F',
-    'Maintenance Zone': '#606D77',
-    'Optimal Training': '#C88618',
-    'Overtraining Risk': '#B94156',
-}
-TSB_MAINTENANCE_UPPER = 0
-TSB_OPTIMAL_UPPER = -10
-TSB_OVERTRAINING_UPPER = -30
-
 # Fitness page chart range options (months); None means the full history
 FITNESS_RANGES = {'3 months': 3, '6 months': 6, '1 year': 12, 'All': None}
 FITNESS_DEFAULT_RANGE = '6 months'
