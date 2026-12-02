@@ -287,7 +287,7 @@ def plot_hr_zones(zone_counts, labels, *, theme=None):
 def plot_aero(df, *, theme=None):
     theme = get_theme() if theme is None else theme
     runs = df if 'cv_time' in df else df.rename(columns={'Activity Date': 'cv_time'})
-    dates = pd.to_datetime(runs['cv_time'], format='mixed', errors='coerce', utc=True)
+    dates = runs['cv_time']
     runs = (
         runs.assign(cv_time=dates)
         .dropna(subset=['cv_time', 'aero_ratio'])
@@ -514,7 +514,7 @@ def plot_cluster_efficiency(df, colors=None, *, theme=None):
         columns['aero_ratio'] = 'Efficiency ratio'
 
     points = df.rename(columns=columns)
-    dates = pd.to_datetime(points['Date'], format='mixed', errors='coerce', utc=True)
+    dates = points['Date']
     points = points.assign(Date=dates).dropna(subset=['Date', CLUSTER, 'Efficiency ratio'])
 
     if colors is None:
