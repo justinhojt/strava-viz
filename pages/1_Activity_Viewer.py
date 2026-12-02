@@ -21,7 +21,7 @@ def optional_metric(value, format_string):
 
 def prepare_series(recorded):
     """Clean timestamps and add elapsed-time columns used by the plots."""
-    series = recorded.copy()
+    series = prepare_series(recorded)
     if 'timestamp' not in series:
         return series.iloc[:0]
 
