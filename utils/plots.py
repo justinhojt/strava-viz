@@ -148,7 +148,22 @@ def _hr_zone_color(labels):
 
 
 def _plot_activity_series(data, metric, unit, *, theme, bands=None):
-    """`data` must already have 'Elapsed seconds' and 'Elapsed' columns."""
+    """Draw recorded segments and dotted connections across gaps."""
+    data = data.sort_values('Elapsed seconds', kind='stable')
+    segments = (
+        data['segment_id'] if 'segment_id' in data
+        else data['Elapsed seconds'].diff().gt(config.MAX_GAP_SECONDS).cumsum()
+    )
+    # A sensor can miss readings even while the recording itself continues.
+    samples = data[['Elapsed seconds', 'Elapsed', metric]].assign(
+        plot_segment=segments + data[metric].isna().cumsum(),
+    ).dropna(subset=[metric])
+    previous_segment = samples['plot_segment'].shift()
+    bridges = samples.assign(
+        previous_seconds=samples['Elapsed seconds'].shift(),
+        previous_value=samples[metric].shift(),
+    ).loc[previous_segment.notna() & samples['plot_segment'].ne(previous_segment)]
+
     duration = max(1, float(data['Elapsed seconds'].max()))
     x = alt.X(
         'Elapsed seconds:Q',
@@ -158,9 +173,9 @@ def _plot_activity_series(data, metric, unit, *, theme, bands=None):
     )
 
     y_scale = alt.Scale(zero=False)
-    if bands is not None:
-        low = max(0, math.floor((data[metric].min() - 4) / 5) * 5)
-        high = math.ceil((data[metric].max() + 4) / 5) * 5
+    if bands is not None and not samples.empty:
+        low = max(0, math.floor((samples[metric].min() - 4) / 5) * 5)
+        high = math.ceil((samples[metric].max() + 4) / 5) * 5
         y_scale = alt.Scale(domain=[low, high], nice=False)
         visible = bands.assign(
             Lower=bands['Lower'].clip(lower=low),
@@ -168,19 +183,28 @@ def _plot_activity_series(data, metric, unit, *, theme, bands=None):
         )
         visible = visible.loc[visible['Lower'] < visible['Upper']]
 
-    line = alt.Chart(data[['Elapsed seconds', 'Elapsed', metric]]).mark_line(
+    y = alt.Y(
+        f'{metric}:Q', title=unit, scale=y_scale,
+        axis=alt.Axis(tickCount=5, grid=True),
+    )
+    dotted = alt.Chart(bridges).mark_rule(
+        color=theme['text'], strokeWidth=2.1, strokeDash=[1, 5],
+        strokeCap='round', clip=True,
+    ).encode(x=x, x2='previous_seconds:Q', y=y, y2='previous_value:Q')
+
+    solid = alt.Chart(samples).mark_line(
         color=theme['text'], strokeWidth=2.1, clip=True,
     ).encode(
         x=x,
-        y=alt.Y(f'{metric}:Q', title=unit, scale=y_scale,
-                axis=alt.Axis(tickCount=5, grid=True)),
+        y=y,
+        detail='plot_segment:N',
         tooltip=[
             alt.Tooltip('Elapsed:N'),
             alt.Tooltip(f'{metric}:Q', title=unit, format='.0f'),
         ],
     )
-    if bands is None:
-        return style_chart(line, theme, height=H['standard'])
+    if bands is None or samples.empty:
+        return style_chart(dotted + solid, theme, height=H['standard'])
 
     shading = alt.Chart(visible).mark_rect(opacity=0.15).encode(
         x=alt.value(0),
@@ -189,7 +213,7 @@ def _plot_activity_series(data, metric, unit, *, theme, bands=None):
         y2='Upper:Q',
         color=_hr_zone_color(config.HR_ZONE_LABELS),
     )
-    return style_chart(shading + line, theme, height=H['standard'])
+    return style_chart(shading + dotted + solid, theme, height=H['standard'])
 
 
 def plot_hr_series(df, *, theme, bands=None):
