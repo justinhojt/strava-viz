@@ -1,5 +1,6 @@
 import os
-
+from math import inf
+from typing import NamedTuple
 
 # ---------- Paths ----------
 DATA_DIR = 'data'
@@ -107,3 +108,18 @@ KMEANS_MIN_RUNS = 20
 KMEANS_MAX_K = 6
 CLUSTER_RECENT_DAYS = 90                  # Window for "recent vs previous" efficiency change
 CLUSTER_MIN_RUNS_PER_WINDOW = 3
+
+CHART_HEIGHT = {'compact': 180, 'standard': 220, 'tall': 340}
+
+class Zone(NamedTuple):
+    label: str
+    lower: float   # inclusive
+    upper: float   # exclusive
+    color: str
+
+TSB_ZONES = (    # ordered low to high
+    Zone('Overtraining Risk', -inf, -30, '#B94156'),
+    Zone('Optimal Training', -30, -10, '#C88618'),
+    Zone('Maintenance Zone', -10, 0, '#606D77'),
+    Zone('Fresh / Recovery', 0, inf, '#38784F'),
+)
