@@ -67,9 +67,7 @@ theme = get_theme()
 
 # ---------- Prepare eligible runs ----------
 eligible = steady_runs.copy()
-eligible['cv_time'] = pd.to_datetime(
-    eligible['Activity Date'], format='mixed', errors='coerce', utc=True,
-)
+eligible['cv_time'] = eligible['Activity Date']
 eligible['duration_min'] = clean_numeric(eligible['Moving Time']) / 60
 
 numeric_cols = [PACE, 'hrr', *WEATHER]
