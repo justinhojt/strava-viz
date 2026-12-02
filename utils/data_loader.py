@@ -9,47 +9,45 @@ from fitparse import FitFile
 import config
 
 
-def parse_dates(values, *, utc=True, preserve_wall_time=False):
-    """Parse UTC by default, with options to retain offsets or clock times."""
-    if utc and not preserve_wall_time:
-        return pd.to_datetime(values, format='mixed', errors='coerce', utc=True)
+def parse_utc(values):
+    """Timestamps from GPS files: always timezone-aware UTC."""
+    return pd.to_datetime(values, format='mixed', errors='coerce', utc=True)
 
-    # Parsing individually accepts columns that mix offsets and naive dates.
-    parsed = values.map(lambda value: pd.to_datetime(value, errors='coerce'))
 
-    if preserve_wall_time:
-        return parsed.map(
-            lambda timestamp: pd.NaT if pd.isna(timestamp) else timestamp.tz_localize(None)
-        ).astype('datetime64[ns]')
-
-    return parsed.astype('datetime64[ns]') if parsed.isna().all() else parsed
+def parse_local_dates(values):
+    """CSV dates: naive local wall-clock time, as written by refine_dataset.py."""
+    parsed = pd.to_datetime(values, format='mixed', errors='coerce')
+    if parsed.dt.tz is not None:      # defensive: strip tz, keep wall time
+        parsed = parsed.dt.tz_localize(None)
+    return parsed
 
 
 @st.cache_data
-def parse_csv():
-    path = config.ACTIVITIES_CSV
-    if not os.path.exists(path):
-        raise FileNotFoundError(f'Could not find activities dataset at {path}')
-
+def _load_csv(path, mtime):
+    # mtime is part of the cache key, so re-running refine_dataset.py
+    # invalidates the cache without restarting the app
     df = pd.read_csv(path)
-    df['Activity Date'] = parse_dates(df['Activity Date'], utc=False)
+    df['Activity Date'] = parse_local_dates(df['Activity Date'])
     return df
 
 
 def get_summary():
-    """Load the activity summary once per Streamlit session."""
-    if 'summary_df' not in st.session_state:
-        st.session_state['summary_df'] = parse_csv()
-    return st.session_state['summary_df']
+    path = config.ACTIVITIES_CSV
+    if not os.path.exists(path):
+        raise FileNotFoundError(f'Could not find activities dataset at {path}')
+    return _load_csv(path, os.path.getmtime(path))
 
 
-def process_timestamps(df, local_tz=config.TIMEZONE_TARGET):
-    """Convert GPS timestamps to local clock time for the Activity Viewer."""
+def process_timestamps(df):
+    """Keep GPS timestamps as UTC; localize only for display."""
     if not df.empty:
-        timestamps = parse_dates(df['timestamp'])
-        df['timestamp'] = timestamps.dt.tz_convert(local_tz).dt.tz_localize(None)
-        df['graph_timestamp'] = df['timestamp'].dt.strftime('%Y-%m-%dT%H:%M:%S')
+        df['timestamp'] = parse_utc(df['timestamp'])
     return df
+
+
+def to_local(timestamps, tz):
+    """Display helper: pass the activity's own `local_tz` from the CSV."""
+    return timestamps.dt.tz_convert(tz).dt.tz_localize(None)
 
 
 def _open_activity(filename, mode, **kwargs):
