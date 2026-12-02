@@ -306,7 +306,7 @@ def plot_prediction_error(mean_mae, *, theme):
     errors['Lowest error'] = displayed.eq(displayed.min())
 
     # Reserve room for the longest label, so nothing is truncated
-    label_width = errors['Model'].str.len().max() * 6.5 + 14
+    label_width = errors['Model'].str.len().max() * 6.5 + 8
 
     base = alt.Chart(errors).encode(
         y=alt.Y(
