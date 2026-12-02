@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 
-from utils.data_loader import get_summary, parse_dates
+from utils.data_loader import get_summary
 from utils.plots import plot_donut, plot_monthly_distance
 from utils.ui import metric_card, setup_page
 
@@ -25,10 +25,7 @@ setup_page()
 
 
 # Load data (cached in session state, shared with the other pages)
-data = get_summary().copy()
-data['Activity Date'] = parse_dates(
-    data['Activity Date'], utc=False, preserve_wall_time=True,
-)
+data = get_summary()
 
 archive_start = data['Activity Date'].min()
 archive_end = data['Activity Date'].max()
