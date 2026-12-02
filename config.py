@@ -123,3 +123,5 @@ TSB_ZONES = (    # ordered low to high
     Zone('Maintenance Zone', -10, 0, '#606D77'),
     Zone('Fresh / Recovery', 0, inf, '#38784F'),
 )
+
+MAX_GAP_SECONDS = 10
