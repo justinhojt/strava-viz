@@ -47,7 +47,7 @@ def parse_granular(df):
     if daily.empty:
         return pd.DataFrame(columns=['Date', 'trimps', 'CTL', 'ATL', 'TSB'])
 
-    full_range = pd.date_range(daily.index.min(), pd.Timestamp.today().normalize())
+    full_range = pd.date_range(daily.index.min(), pd.Timestamp.now(tz=config.TIMEZONE_TARGET).tz_localize(None).normalize())
     trimps = daily.reindex(full_range, fill_value=0).rename_axis('Date').reset_index()
 
     trimps['CTL'] = trimps['trimps'].ewm(alpha=1/config.CTL_DAY_SPAN, adjust=False).mean()
