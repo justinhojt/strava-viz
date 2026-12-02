@@ -3,7 +3,7 @@ import streamlit as st
 
 from utils.data_loader import get_summary, parse_dates
 from utils.plots import plot_donut, plot_monthly_distance
-from utils.ui import metric_card
+from utils.ui import metric_card, setup_page
 
 NON_DISTANCE_TYPES = ['Workout', 'Weight Training']
 
