@@ -9,10 +9,6 @@ from utils.ui import metric_card, setup_page, get_theme
 
 RANGES = {'3 months': 3, '6 months': 6, '1 year': 12, 'All': None}
 
-zone = tsb_zone(day['TSB'])
-status = zone.label
-shade = zone.color
-
 setup_page()
 theme = get_theme()
 st.title('Fitness, Fatigue & Form')
@@ -100,6 +96,10 @@ with fitness_tab:
         plot_fitness_fatigue(visible, selected_date, theme=theme),
         width='stretch',
     )
+
+zone = tsb_zone(day['TSB'])
+status = zone.label
+shade = zone.color
 
 with form_tab:
     st.altair_chart(
