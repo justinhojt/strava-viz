@@ -3,7 +3,7 @@ import streamlit as st
 
 from utils.data_loader import get_summary
 from utils.plots import plot_donut, plot_monthly_distance
-from utils.ui import metric_card, setup_page
+from utils.ui import metric_card, setup_page, get_theme
 
 NON_DISTANCE_TYPES = ['Workout', 'Weight Training']
 
@@ -92,14 +92,14 @@ with trend:
         st.caption('No dated distance records in this view.')
     else:
         months = pd.period_range(archive_start, archive_end, freq='M').to_timestamp()
-        st.altair_chart(plot_monthly_distance(dated_distances, months), width='stretch')
+        st.altair_chart(plot_monthly_distance(dated_distances, months), width='stretch', theme=theme)
 
 with mix:
     st.markdown('## Activity mix')
     if filtered.empty:
         st.caption('No activities to show.')
     elif selected_type == 'All':
-        st.altair_chart(plot_donut(filtered), width='stretch')
+        st.altair_chart(plot_donut(filtered), width='stretch', theme=theme)
     else:
         st.caption('Select All to see the activity mix across the archive.')
 
