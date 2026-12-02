@@ -44,3 +44,16 @@ def styled_table(frame, formats, theme, *, highlight_min=None):
             ),
         )
     return f'<div style="overflow-x:auto">{table.to_html()}</div>'
+
+
+def setup_page(title='Strava Analytics'):
+    """Apply the shared layout and padding. Must be the first Streamlit call on a page."""
+    st.set_page_config(layout='wide', page_title=title)
+    st.html('''
+    <style>
+    [data-testid="stMainBlockContainer"] {
+        padding-top: 3.5rem;
+        padding-bottom: 1.5rem;
+    }
+    </style>
+    ''')
