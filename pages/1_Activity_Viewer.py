@@ -12,21 +12,21 @@ from utils.plots import (
 from utils.ui import setup_page, get_theme
 
 
-MAX_GAP_SECONDS = 10  # gaps longer than this are treated as auto-pause
-
-
 def optional_metric(value, format_string):
     return format_string.format(value) if pd.notna(value) else '—'
 
 
 def prepare_series(recorded):
-    """Clean timestamps and add elapsed-time columns used by the plots."""
+    """Clean timestamps and mark elapsed time and recording gaps for the plots."""
     series = recorded.copy()
     if 'timestamp' not in series:
         return series.iloc[:0]
 
     series['timestamp'] = pd.to_datetime(series['timestamp'], errors='coerce', utc=True)
     series = series.dropna(subset=['timestamp']).sort_values('timestamp', kind='stable')
+    gap_seconds = series['timestamp'].diff().dt.total_seconds()
+    series['gap_start'] = gap_seconds.gt(config.MAX_GAP_SECONDS)
+    series['segment_id'] = series['gap_start'].cumsum()
     series['Elapsed seconds'] = (series['timestamp'] - series['timestamp'].min()).dt.total_seconds()
     series['Elapsed'] = series['Elapsed seconds'].map(format_clock)
 
@@ -44,7 +44,7 @@ def zone_bands_and_minutes(series):
 
     zone = pd.cut(series['heart_rate'], bins=edges, labels=labels)
     gap_seconds = (
-        series['timestamp'].diff().dt.total_seconds().fillna(1).clip(upper=MAX_GAP_SECONDS)
+        series['timestamp'].diff().dt.total_seconds().fillna(1).clip(upper=config.MAX_GAP_SECONDS)
     )
     minutes = (
         gap_seconds.groupby(zone, observed=False).sum().div(60)
