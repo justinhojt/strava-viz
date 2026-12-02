@@ -21,15 +21,8 @@ def column_sum(df, column):
     return pd.to_numeric(df[column], errors='coerce').sum()
 
 
-st.set_page_config(layout='wide', page_title='Strava Analytics')
-st.html('''
-<style>
-[data-testid="stMainBlockContainer"] {
-    padding-top: 3.5rem;
-    padding-bottom: 1.5rem;
-}
-</style>
-''')
+setup_page()
+
 
 # Load data (cached in session state, shared with the other pages)
 data = get_summary().copy()
