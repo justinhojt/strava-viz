@@ -3,21 +3,15 @@ import streamlit as st
 
 import config
 from utils.data_loader import get_summary
-from utils.functions import parse_granular, filter_to_last_activity
+from utils.functions import parse_granular, filter_to_last_activity, tsb_zone
 from utils.plots import plot_fitness_fatigue, plot_tsb_zones
 from utils.ui import metric_card, setup_page, get_theme
 
 RANGES = {'3 months': 3, '6 months': 6, '1 year': 12, 'All': None}
 
-
-def form_status(value):
-    if value < config.TSB_OVERTRAINING_UPPER:
-        return 'Overtraining Risk'
-    if value < config.TSB_OPTIMAL_UPPER:
-        return 'Optimal Training'
-    if value <= config.TSB_MAINTENANCE_UPPER:
-        return 'Maintenance Zone'
-    return 'Fresh / Recovery'
+zone = tsb_zone(day['TSB'])
+status = zone.label
+shade = zone.color
 
 setup_page()
 theme = get_theme()
