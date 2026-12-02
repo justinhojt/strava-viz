@@ -30,7 +30,7 @@ if trimps.empty:
     st.info('No daily training load has a valid date.')
     st.stop()
 
-# End the timeline on the last day with training load (parse_granular pads out to today)
+# End the timeline on the last day with training load.
 trimps = filter_to_last_activity(trimps)
 
 # ---------- Controls ----------
@@ -67,7 +67,6 @@ selected_date = pd.Timestamp(date)
 day = visible.loc[visible['Date'].eq(selected_date)].iloc[0]
 
 # ---------- KPI cards ----------
-theme = get_theme()
 ctl_col, atl_col, tsb_col = st.columns(3, gap='small')
 
 with metric_card(ctl_col):
@@ -77,17 +76,23 @@ with metric_card(atl_col):
     st.metric('Fatigue (ATL)', f"{day['ATL']:.2f}")
 
 with metric_card(tsb_col):
-    st.metric('Form (TSB)', f"{day['TSB']:.2f}")
-    status = form_status(day['TSB'])
-    shade = config.TSB_ZONE_COLORS[status]
-    st.html(
-        f'<span style="display:inline-block; color:{theme["text"]}; '
-        f'background:{shade}30; border:1px solid {shade}; border-radius:999px; '
-        f'padding:0.15rem 0.55rem; font-size:0.85rem">{status}</span>'
-    )
+    tsb = day['TSB']
+    has_tsb = pd.notna(tsb)
+    st.metric('Form (TSB)', f'{tsb:.2f}' if has_tsb else '—')
 
-st.caption('CTL and ATL show end-of-day load. TSB shows form going into the selected day '
-           "(the previous day's CTL − ATL).")
+    if has_tsb:
+        zone = tsb_zone(tsb)
+        shade = zone.color
+        st.html(
+            f'<span style="display:inline-block; color:{theme["text"]}; '
+            f'background:{shade}30; border:1px solid {shade}; border-radius:999px; '
+            f'padding:0.15rem 0.55rem; font-size:0.85rem">{zone.label}</span>'
+        )
+
+st.caption(
+    'CTL and ATL show end-of-day load. TSB shows form going into the selected day '
+    "(the previous day's CTL − ATL)."
+)
 
 # ---------- Charts ----------
 fitness_tab, form_tab = st.tabs(['Fitness and fatigue', 'Training stress balance'])
@@ -96,10 +101,6 @@ with fitness_tab:
         plot_fitness_fatigue(visible, selected_date, theme=theme),
         width='stretch',
     )
-
-zone = tsb_zone(day['TSB'])
-status = zone.label
-shade = zone.color
 
 with form_tab:
     st.altair_chart(
