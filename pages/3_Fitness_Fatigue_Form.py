@@ -28,7 +28,7 @@ if summary_df.empty:
     st.info('No training history is available.')
     st.stop()
 
-trimps = parse_granular(summary_df.copy())
+trimps = parse_granular(summary_df)
 if trimps.empty:
     st.info('No daily training load is available.')
     st.stop()
