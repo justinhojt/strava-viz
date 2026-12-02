@@ -14,7 +14,7 @@ from utils.functions import (
     heart_rate_reserve,
 )
 from utils.plots import get_theme, plot_aero, plot_heat_effect, plot_prediction_error
-from utils.ui import metric_cards, styled_table
+from utils.ui import metric_cards, styled_table, setup_page
 
 
 PACE = 'Average Grade Adjusted Pace'
@@ -49,7 +49,7 @@ def heat_verdict(coef, low, high, gain, helped, folds):
         f'95% interval includes zero). {cv} Treat the weather adjustment as modest.'
     )
 
-
+setup_page()
 st.title('Aerobic Efficiency Trends')
 st.caption('Steady-state runs with at least 15 minutes of moving time.')
 
