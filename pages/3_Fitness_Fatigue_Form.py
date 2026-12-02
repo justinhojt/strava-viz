@@ -5,7 +5,7 @@ import config
 from utils.data_loader import get_summary
 from utils.functions import parse_granular
 from utils.plots import filter_to_last_activity, get_theme, plot_fitness_fatigue, plot_tsb_zones
-from utils.ui import metric_card
+from utils.ui import metric_card, setup_page
 
 RANGES = {'3 months': 3, '6 months': 6, '1 year': 12, 'All': None}
 
