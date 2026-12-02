@@ -86,7 +86,7 @@ def build_metrics(session, selected_type, trimp):
         *hr_metrics,
     ], 3
 
-
+setup_page()
 # ---------- Sidebar: choose activity ----------
 summary = get_summary()
 activity_types = summary['Activity Type'].dropna().unique() if not summary.empty else []
