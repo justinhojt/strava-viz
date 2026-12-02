@@ -19,7 +19,7 @@ def form_status(value):
         return 'Maintenance Zone'
     return 'Fresh / Recovery'
 
-
+setup_page()
 st.title('Fitness, Fatigue & Form')
 st.caption('Training load, fatigue, and form over time.')
 
