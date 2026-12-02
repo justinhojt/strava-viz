@@ -160,3 +160,20 @@ def hrr_fraction(heart_rate, hr_max=None, hr_rest=None):
     if hr_rest is None:
         hr_rest = config.DEFAULT_HR_REST
     return (heart_rate - hr_rest) / heart_rate_reserve(hr_max, hr_rest)
+
+
+def tsb_zone(value):
+    return next(z for z in config.TSB_ZONES if z.lower <= value < z.upper)
+
+
+def format_clock(seconds):
+    minutes, seconds = divmod(int(seconds), 60)
+    return f'{minutes}:{seconds:02d}'
+
+
+def filter_to_last_activity(df):
+    if 'trimps' in df.columns:
+        last = df.loc[df['trimps'] > 0, 'Date'].max()
+        if pd.notna(last):
+            return df.loc[df['Date'] <= last]
+    return df
