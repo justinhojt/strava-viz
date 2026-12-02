@@ -12,7 +12,7 @@ import config
 from utils.data_loader import get_summary
 from utils.functions import get_steady_runs, name_clusters
 from utils.plots import get_theme, plot_cluster_efficiency, plot_silhouette
-from utils.ui import styled_table
+from utils.ui import styled_table, setup_page
 
 PACE = 'Average Grade Adjusted Pace'
 CLUSTER = 'Cluster Name'
