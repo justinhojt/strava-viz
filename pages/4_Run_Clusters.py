@@ -46,6 +46,7 @@ def recent_change(points):
     return (both['mean_recent'] / both['mean_previous'] - 1) * 100
 
 
+setup_page()
 st.title('Run Clusters')
 st.caption('Steady-state runs grouped by distance, grade-adjusted pace, and heart-rate reserve.')
 
