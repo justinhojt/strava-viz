@@ -99,7 +99,7 @@ with mix:
     if filtered.empty:
         st.caption('No activities to show.')
     elif selected_type == 'All':
-        st.altair_chart(plot_donut(filtered), width='stretch', theme=theme)
+        st.altair_chart(plot_donut(filtered, theme=theme), width='stretch')
     else:
         st.caption('Select All to see the activity mix across the archive.')
 
