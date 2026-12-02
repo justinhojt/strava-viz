@@ -305,8 +305,17 @@ def plot_prediction_error(mean_mae, *, theme):
     displayed = errors['MAE'].round(2)
     errors['Lowest error'] = displayed.eq(displayed.min())
 
+    # Reserve room for the longest label, so nothing is truncated
+    label_width = errors['Model'].str.len().max() * 6.5 + 14
+
     base = alt.Chart(errors).encode(
-        y=alt.Y('Model:N', sort=errors['Model'].tolist(), axis=alt.Axis(title=None)),
+        y=alt.Y(
+            'Model:N', sort=errors['Model'].tolist(),
+            axis=alt.Axis(
+                title=None, ticks=False, domain=False,
+                labelAlign='left', labelPadding=label_width, labelLimit=0,
+            ),
+        ),
         x=alt.X('MAE:Q', axis=None,
                 scale=alt.Scale(domain=[0, max(1, errors['MAE'].max() * 1.18)], nice=False)),
     )
