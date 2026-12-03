@@ -7,7 +7,7 @@ import config
 def metric_card(parent, title=None):
     with parent.container(border=True):
         if title is not None:
-            st.markdown(f'## {title}')
+            st.header(f'{title}')
         yield
 
 
