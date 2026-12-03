@@ -38,4 +38,4 @@ def get_summary():
 
 @st.cache_data
 def load_recording(filename):
-    return read_recording(os.path.join(config.DATA_DIR, filename))
+    return read_recording(filename)
