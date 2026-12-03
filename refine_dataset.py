@@ -317,7 +317,7 @@ def save_csv(df, results, path):
 def refine_row(row, prev, tzf, session, settings):
     filename = row['Filename']
     activity_type = str(row['Activity Type'])
-    is_run = activity_type.lower() == 'run'
+    is_run = activity_type.lower() in config.RUN_TYPE
     is_strength = activity_type in config.STRENGTH_TYPES
 
     # One parse per file: TRIMP and the start coordinate both come from it
@@ -379,8 +379,8 @@ def main():
     try:
         with requests.Session() as session:    # persistent connection for weather calls
             for index, row in tqdm(df.iterrows(), total=len(df), desc='Processing activities'):
-                is_run = str(row['Activity Type']).lower() == 'run'
-                style = classify_style(row) if is_run else 'Unknown'    # cheap: always recomputed
+                is_run = str(row['Activity Type']).lower() in config.RUN_TYPE
+                style = classify_style(row) if is_run else 'Unknown'    
                 prev = previous.get(row['Filename'])
 
                 if is_current(prev, is_run, settings):
