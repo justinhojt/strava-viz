@@ -149,7 +149,7 @@ else:
         plot_cluster_efficiency(shown, colors, theme=theme), width='stretch',
     )
     st.caption(
-        'Dots are individual runs. Lines are f'{config.BASELINE_LABEL}'-day rolling averages per cluster. '
+        f'Dots are individual runs. Lines are {config.BASELINE_LABEL} rolling averages per cluster. '
         'Efficiency here is raw and not weather-adjusted, so changes over time, including the '
         f'{days}-day comparison above, may partly reflect hotter or cooler conditions rather than fitness.'
     )
