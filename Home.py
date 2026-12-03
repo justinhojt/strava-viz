@@ -1,11 +1,10 @@
 import pandas as pd
 import streamlit as st
 
+import config
 from utils.data_loader import get_summary
 from utils.plots import plot_donut, plot_monthly_distance
 from utils.ui import metric_card, setup_page, get_theme
-
-NON_DISTANCE_TYPES = ['Workout', 'Weight Training']
 
 
 def hours_and_minutes(seconds):
@@ -24,7 +23,7 @@ def column_sum(df, column):
 setup_page()
 theme = get_theme()
 
-# Load data (cached in session state, shared with the other pages)
+# Load data (cached with st.cache_data, shared with the other pages)
 data = get_summary()
 
 archive_start = data['Activity Date'].min()
@@ -46,7 +45,7 @@ filtered = data if selected_type == 'All' else data[data['Activity Type'] == sel
 
 # Distance (exclude non-distance activities)
 distances = filtered.loc[
-    ~filtered['Activity Type'].isin(NON_DISTANCE_TYPES),
+    ~filtered['Activity Type'].isin(config.NON_DISTANCE_TYPES),
     ['Activity Date', 'Distance'],
 ].copy()
 distances['Distance km'] = pd.to_numeric(distances['Distance'], errors='coerce') / 1000
@@ -86,16 +85,18 @@ with metric_card(consistency, 'Performance and consistency'):
 # Charts
 trend, mix = st.columns([1.35, 1], gap='medium')
 with trend:
-    st.markdown('## Monthly distance')
+    st.header('Monthly distance')
     dated_distances = distances.dropna(subset=['Activity Date', 'Distance km'])
     if dated_distances.empty:
         st.caption('No dated distance records in this view.')
     else:
         months = pd.period_range(archive_start, archive_end, freq='M').to_timestamp()
-        st.altair_chart(plot_monthly_distance(dated_distances, months, theme=theme), width='stretch')
+        st.altair_chart(
+            plot_monthly_distance(dated_distances, months, theme=theme), width='stretch',
+        )
 
 with mix:
-    st.markdown('## Activity mix')
+    st.header('Activity mix')
     if filtered.empty:
         st.caption('No activities to show.')
     elif selected_type == 'All':
