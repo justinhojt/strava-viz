@@ -68,12 +68,11 @@ theme = get_theme()
 
 # ---------- Prepare eligible runs ----------
 eligible = steady_runs.copy()
-eligible['run_time'] = eligible['Activity Date']
-eligible['duration_min'] = clean_numeric(eligible['Moving Time']) / 60
-
-numeric_cols = [PACE, 'hrr', *WEATHER]
-eligible[numeric_cols] = clean_numeric(eligible.reindex(columns=numeric_cols))
-eligible = eligible.dropna(subset=['run_time', PACE, 'hrr', 'duration_min'])
+eligible['run_time'] = pd.to_datetime(
+    eligible['Activity Date'], format='mixed', errors='coerce', utc=True,
+)
+eligible[WEATHER] = clean_numeric(eligible.reindex(columns=WEATHER))
+eligible = eligible.dropna(subset=['run_time']
 
 # Runs with usable weather, in chronological order
 ml_df = eligible.dropna(subset=WEATHER).copy()
