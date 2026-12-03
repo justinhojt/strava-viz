@@ -113,3 +113,5 @@ TSB_ZONES = (    # ordered low to high
     Zone('Maintenance', -10, 0, '#606D77'),
     Zone('Fresh / Recovery', 0, inf, '#38784F'),
 )
+
+EFFICIENCY_COMPARE_MONTHS = 6    # KPI: efficiency now vs this many months ago
