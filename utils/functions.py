@@ -1,6 +1,5 @@
 import numpy as np
 import pandas as pd
-import streamlit as st
 
 import config
 
@@ -39,7 +38,6 @@ def get_trimp_for_row(row, time_series_df=None):
     return 0.0
 
 
-@st.cache_data
 def parse_granular(df):
     daily = df.groupby(df['Activity Date'].dt.normalize())['trimp'].sum()
     daily = daily[daily > 0].rename('trimps')
