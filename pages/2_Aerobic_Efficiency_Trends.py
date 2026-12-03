@@ -72,7 +72,7 @@ eligible['run_time'] = pd.to_datetime(
     eligible['Activity Date'], format='mixed', errors='coerce', utc=True,
 )
 eligible[WEATHER] = clean_numeric(eligible.reindex(columns=WEATHER))
-eligible = eligible.dropna(subset=['run_time']
+eligible = eligible.dropna(subset=['run_time'])
 
 # Runs with usable weather, in chronological order
 ml_df = eligible.dropna(subset=WEATHER).copy()
