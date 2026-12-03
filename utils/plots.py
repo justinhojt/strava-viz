@@ -7,8 +7,6 @@ import pandas as pd
 import config
 
 H = config.CHART_HEIGHT
-CLUSTER = 'Cluster Name'
-
 
 def style_chart(chart, theme, *, height, legend_orient='bottom'):
     font = config.CHART_FONT
@@ -29,7 +27,7 @@ def style_chart(chart, theme, *, height, legend_orient='bottom'):
     )
 
 
-# ---------- Home ----------
+# ---------- 'Cluster Name'ome ----------
 def plot_donut(df, *, theme):
     counts = (
         df['Activity Type'].astype('string').fillna('Unspecified').value_counts()
@@ -445,19 +443,19 @@ def plot_tsb_zones(days, selected_date=None, *, theme):
     return style_chart(chart + trace, theme, height=H['tall'])
 
 
-# ---------- Run clusters ----------
-def plot_cluster_efficiency(points, colors, *, theme):
-    """`points` needs: run_time, aero_ratio, rolling_ratio, Cluster Name."""
+# ---------- Run 'Cluster Name's ----------
+def plot_'Cluster Name'_efficiency(points, colors, *, theme):
+    """`points` needs: run_time, aero_ratio, rolling_ratio, 'Cluster Name' Name."""
     average_label = f'{config.BASELINE_LABEL} average'
     trend = (
         points.sort_values('run_time', kind='stable')
-        .drop_duplicates([CLUSTER, 'run_time'], keep='last')
+        .drop_duplicates(['Cluster Name', 'run_time'], keep='last')
     )
 
-    active = set(points[CLUSTER])
+    active = set(points['Cluster Name'])
     names = [name for name in colors if name in active]
     color = alt.Color(
-        f'{CLUSTER}:N', title=None,
+        f'{'Cluster Name'}:N', title=None,
         scale=alt.Scale(domain=names, range=[colors[name] for name in names]),
         legend=alt.Legend(symbolType='square', symbolOpacity=1),
     )
@@ -472,7 +470,7 @@ def plot_cluster_efficiency(points, colors, *, theme):
         color=color,
         tooltip=[
             alt.Tooltip('run_time:T', title='Run date', format='%d %b %Y'),
-            alt.Tooltip(f'{CLUSTER}:N'),
+            alt.Tooltip(f'{'Cluster Name'}:N'),
             alt.Tooltip('aero_ratio:Q', title='Efficiency ratio', format='.2f'),
         ],
     )
@@ -482,7 +480,7 @@ def plot_cluster_efficiency(points, colors, *, theme):
         color=color,
         tooltip=[
             alt.Tooltip('run_time:T', title='Run date', format='%d %b %Y'),
-            alt.Tooltip(f'{CLUSTER}:N'),
+            alt.Tooltip(f'{'Cluster Name'}:N'),
             alt.Tooltip('rolling_ratio:Q', title=average_label, format='.2f'),
         ],
     )
@@ -492,7 +490,7 @@ def plot_cluster_efficiency(points, colors, *, theme):
 def plot_silhouette(scores, best_k, *, theme):
     base = alt.Chart(scores).encode(
         x=alt.X(
-            'k:Q', title='Number of clusters (k)',
+            'k:Q', title='Number of 'Cluster Name's (k)',
             scale=alt.Scale(domain=[scores['k'].min() - 0.5, scores['k'].max() + 0.5], nice=False),
             axis=alt.Axis(values=scores['k'].tolist(), format='d', grid=False),
         ),
