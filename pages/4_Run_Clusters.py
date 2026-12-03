@@ -17,7 +17,6 @@ from utils.ui import setup_page, styled_table, get_theme
 PACE = 'Average Grade Adjusted Pace'
 CLUSTER = 'Cluster Name'
 FEATURES = ['distance_km', PACE, 'hrr']
-RECENT_DAYS = 90
 
 
 # Fits K-means for every k and keeps the silhouette score of each valid fit
@@ -32,9 +31,9 @@ def score_clusters(X, max_k):
     return assignments, pd.DataFrame(scores)
 
 
-# % change in mean efficiency: last 90 days vs the 90 days before, per cluster
+# % change in mean efficiency: last N days vs the N days before, per cluster
 def recent_change(points):
-    window = pd.Timedelta(days=RECENT_DAYS)
+    window = pd.Timedelta(days=config.CLUSTER_RECENT_DAYS)
     cutoff = points['run_time'].max() - window
     recent = points[points['run_time'] > cutoff]
     previous = points[(points['run_time'] > cutoff - window) & (points['run_time'] <= cutoff)]
@@ -42,7 +41,8 @@ def recent_change(points):
     recent_stats = recent.groupby(CLUSTER)['aero_ratio'].agg(['mean', 'size'])
     previous_stats = previous.groupby(CLUSTER)['aero_ratio'].agg(['mean', 'size'])
     both = recent_stats.join(previous_stats, lsuffix='_recent', rsuffix='_previous', how='inner')
-    both = both[(both['size_recent'] >= 3) & (both['size_previous'] >= 3)]    # need enough runs per window
+    min_runs = config.CLUSTER_MIN_RUNS_PER_WINDOW
+    both = both[(both['size_recent'] >= min_runs) & (both['size_previous'] >= min_runs)]
     return (both['mean_recent'] / both['mean_previous'] - 1) * 100
 
 
@@ -87,8 +87,6 @@ runs[CLUSTER] = runs['Cluster'].map(name_clusters(runs))
 runs['run_time'] = runs['Activity Date']
 
 # ---------- Cluster profiles ----------
-theme = get_theme()
-
 profiles = (
     runs.groupby(CLUSTER)
     .agg(
@@ -135,14 +133,15 @@ else:
     shown['rolling_ratio'] = rolling_average(shown, 'aero_ratio', 'run_time', group_col=CLUSTER)
 
     change = recent_change(shown)
+    days = config.CLUSTER_RECENT_DAYS
     if change.empty:
         st.write(
-            f'A recent comparison needs at least three runs per cluster in each '
-            f'{RECENT_DAYS}-day window.'
+            f'A recent comparison needs at least {config.CLUSTER_MIN_RUNS_PER_WINDOW} runs '
+            f'per cluster in each {days}-day window.'
         )
     else:
         st.write(
-            f'Mean efficiency, last {RECENT_DAYS} days vs the {RECENT_DAYS} days before: '
+            f'Mean efficiency, last {days} days vs the {days} days before: '
             + ', '.join(f'**{name}** {value:+.1f}%' for name, value in change.items())
         )
 
@@ -152,7 +151,7 @@ else:
     st.caption(
         'Dots are individual runs. Lines are 42-day rolling averages per cluster. '
         'Efficiency here is raw and not weather-adjusted, so changes over time, including the '
-        '90-day comparison above, may partly reflect hotter or cooler conditions rather than fitness.'
+        f'{days}-day comparison above, may partly reflect hotter or cooler conditions rather than fitness.'
     )
 
 # ---------- Choosing k ----------
