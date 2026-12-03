@@ -3,14 +3,13 @@ import streamlit as st
 
 import config
 from utils.data_loader import get_summary
-from utils.functions import parse_granular, filter_to_last_activity, tsb_zone
+from utils.functions import parse_granular, tsb_zone
 from utils.plots import plot_fitness_fatigue, plot_tsb_zones
-from utils.ui import metric_card, setup_page, get_theme
-
-RANGES = {'3 months': 3, '6 months': 6, '1 year': 12, 'All': None}
+from utils.ui import get_theme, metric_card, setup_page
 
 setup_page()
 theme = get_theme()
+
 st.title('Fitness, Fatigue & Form')
 st.caption('Training load, fatigue, and form over time.')
 
@@ -19,36 +18,28 @@ if summary_df.empty:
     st.info('No training history is available.')
     st.stop()
 
+# Daily CTL / ATL / TSB, from the first to the last day with training load
 trimps = parse_granular(summary_df)
 if trimps.empty:
     st.info('No daily training load is available.')
     st.stop()
-
-trimps['Date'] = pd.to_datetime(trimps['Date'], errors='coerce').dt.normalize()
-trimps = trimps.dropna(subset=['Date']).sort_values('Date', kind='stable')
-if trimps.empty:
-    st.info('No daily training load has a valid date.')
-    st.stop()
-
-# End the timeline on the last day with training load.
-trimps = filter_to_last_activity(trimps)
 
 # ---------- Controls ----------
 range_slot, date_slot = st.columns([1.1, 1], gap='medium')
 with range_slot:
     selected_range = st.segmented_control(
         'Chart range',
-        list(RANGES),
-        default='6 months',
+        list(config.FITNESS_RANGES),
+        default=config.FITNESS_DEFAULT_RANGE,
         key='fitness_chart_range',
-    ) or '6 months'
+    ) or config.FITNESS_DEFAULT_RANGE
 
 end = trimps['Date'].iloc[-1]
-months = RANGES[selected_range]
+months = config.FITNESS_RANGES[selected_range]
 visible = trimps if months is None else trimps.loc[
     trimps['Date'].ge(end - pd.DateOffset(months=months))
 ]
-available_dates = visible['Date'].dt.date.drop_duplicates().tolist()
+available_dates = visible['Date'].dt.date.tolist()
 
 with date_slot:
     if len(available_dates) > 1:
@@ -76,18 +67,13 @@ with metric_card(atl_col):
     st.metric('Fatigue (ATL)', f"{day['ATL']:.2f}")
 
 with metric_card(tsb_col):
-    tsb = day['TSB']
-    has_tsb = pd.notna(tsb)
-    st.metric('Form (TSB)', f'{tsb:.2f}' if has_tsb else '—')
-
-    if has_tsb:
-        zone = tsb_zone(tsb)
-        shade = zone.color
-        st.html(
-            f'<span style="display:inline-block; color:{theme["text"]}; '
-            f'background:{shade}30; border:1px solid {shade}; border-radius:999px; '
-            f'padding:0.15rem 0.55rem; font-size:0.85rem">{zone.label}</span>'
-        )
+    st.metric('Form (TSB)', f"{day['TSB']:.2f}")
+    zone = tsb_zone(day['TSB'])
+    st.html(
+        f'<span style="display:inline-block; color:{theme["text"]}; '
+        f'background:{zone.color}30; border:1px solid {zone.color}; border-radius:999px; '
+        f'padding:0.15rem 0.55rem; font-size:0.85rem">{zone.label}</span>'
+    )
 
 st.caption(
     'CTL and ATL show end-of-day load. TSB shows form going into the selected day '
@@ -98,14 +84,12 @@ st.caption(
 fitness_tab, form_tab = st.tabs(['Fitness and fatigue', 'Training stress balance'])
 with fitness_tab:
     st.altair_chart(
-        plot_fitness_fatigue(visible, selected_date, theme=theme),
-        width='stretch',
+        plot_fitness_fatigue(visible, selected_date, theme=theme), width='stretch',
     )
 
 with form_tab:
     st.altair_chart(
-        plot_tsb_zones(visible, selected_date, theme=theme),
-        width='stretch',
+        plot_tsb_zones(visible, selected_date, theme=theme), width='stretch',
     )
 
 with st.expander('Methodology'):
