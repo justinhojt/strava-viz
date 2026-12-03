@@ -110,6 +110,6 @@ class Zone(NamedTuple):
 TSB_ZONES = (    # ordered low to high
     Zone('Overtraining Risk', -inf, -30, '#B94156'),
     Zone('Optimal Training', -30, -10, '#C88618'),
-    Zone('Maintenance Zone', -10, 0, '#606D77'),
+    Zone('Maintenance', -10, 0, '#606D77'),
     Zone('Fresh / Recovery', 0, inf, '#38784F'),
 )
