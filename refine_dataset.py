@@ -100,7 +100,7 @@ def localize_date(raw_date, tz_name):
         return raw_date
     if raw_date.tzinfo is None:
         raw_date = raw_date.tz_localize('UTC')
-    return raw_date.tz_convert(tz_name or config.TIMEZONE_TARGET).tz_localize(None)
+    return raw_date.tz_convert(tz_name or config.TIMEZONE_FALLBACK).tz_localize(None)
 
 
 # ---------- Weather ----------
@@ -261,7 +261,7 @@ def refine_row(row, prev, tzf, session, settings):
 
     return {
         'Activity Date': None if pd.isna(localized) else str(localized),
-        'local_tz': tz_name or config.TIMEZONE_TARGET,
+        'local_tz': tz_name or config.TIMEZONE_FALLBACK,
         'has_gps': int(has_gps),
         'trimp': trimp,
         **weather,
