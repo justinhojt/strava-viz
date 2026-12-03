@@ -225,7 +225,7 @@ def save_csv(df, results, path):
 def refine_row(row, prev, tzf, session, settings):
     filename = row['Filename']
     activity_type = str(row['Activity Type'])
-    is_run = activity_type.lower() in config.RUN_TYPES
+    is_run = activity_type in config.RUN_TYPES
     is_strength = activity_type in config.STRENGTH_TYPES
 
     # One parse per file: TRIMP and the start coordinate both come from it
