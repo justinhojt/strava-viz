@@ -58,10 +58,7 @@ if summary_df.empty:
     st.stop()
 
 # ---------- Prepare runs ----------
-runs = get_steady_runs(summary_df)    # adds hrr and aero_ratio
-runs['distance_km'] = pd.to_numeric(runs['Distance'], errors='coerce') / 1000
-runs[FEATURES] = runs[FEATURES].replace([np.inf, -np.inf], np.nan)
-runs = runs.dropna(subset=FEATURES).copy()
+runs = get_steady_runs(summary_df)    # adds hrr, aero_ratio, distance_km
 
 if len(runs) < config.KMEANS_MIN_RUNS:
     st.info(
