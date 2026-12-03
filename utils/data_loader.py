@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 import config
-from utils.recordings import read_recording
+from utils.parse_recordings import read_recording
 
 
 def parse_utc(values):
