@@ -1,20 +1,17 @@
-import gzip
-import io
 import logging
 import os
 import re
 import time
 
-import gpxpy
 import numpy as np
 import pandas as pd
 import requests
-from fitparse import FitFile
 from timezonefinder import TimezoneFinder
 from tqdm import tqdm
 
 import config
 from utils.functions import get_trimp_for_row
+from utils.recordings import read_recording, first_coords
 
 # Silence only the noisy libraries so the progress bar stays clean.
 # Everything else (including our own warnings) is still shown.
@@ -86,95 +83,6 @@ def clean_csv(file_path):
     df = df.drop(columns=constant)
 
     return df.reset_index(drop=True)
-
-
-# ---------- Reading recordings (one pass per file, no Streamlit caching) ----------
-def _open_activity(filename, mode, **kwargs):
-    path = os.path.join(config.DATA_DIR, filename)
-    if not os.path.exists(path):
-        raise FileNotFoundError(f'File not found: {path}')
-    opener = gzip.open if path.lower().endswith('.gz') else open
-    return opener(path, mode, **kwargs)
-
-
-def _gpx_heart_rate(extensions):
-    for extension in extensions:
-        for element in extension.iter():
-            if element.tag.rsplit('}', 1)[-1].lower() in ('hr', 'heartrate'):
-                try:
-                    return int(element.text)
-                except (TypeError, ValueError):
-                    continue
-    return None
-
-
-def _read_gpx(filename):
-    with _open_activity(filename, 'rt', encoding='utf-8') as file:
-        gpx = gpxpy.parse(file)
-    return [
-        {
-            'timestamp': point.time,
-            'latitude': point.latitude,
-            'longitude': point.longitude,
-            'heart_rate': _gpx_heart_rate(point.extensions),
-        }
-        for track in gpx.tracks for segment in track.segments for point in segment.points
-    ]
-
-
-def _read_fit(filename):
-    degrees_per_semicircle = 180 / 2**31    # same conversion as utils/data_loader.py
-    rows = []
-    # Read all bytes inside the `with`, then parse from memory: works the same
-    # for .fit and .fit.gz and never touches a closed file.
-    with _open_activity(filename, 'rb') as file:
-        fit = FitFile(io.BytesIO(file.read()))
-        for record in fit.get_messages('record'):
-            values = record.get_values()
-            if 'timestamp' not in values:
-                continue
-            lat, lon = values.get('position_lat'), values.get('position_long')
-            rows.append({
-                'timestamp': values['timestamp'],
-                'latitude': lat * degrees_per_semicircle if lat is not None else None,
-                'longitude': lon * degrees_per_semicircle if lon is not None else None,
-                'heart_rate': values.get('heart_rate'),
-            })
-    return rows
-
-
-def read_recording(filename):
-    """Return a DataFrame of timestamp/latitude/longitude/heart_rate, or None if the
-    file type isn't supported. Raises on missing or corrupt files."""
-    name = str(filename).lower()
-    if name.endswith(('.gpx', '.gpx.gz')):
-        rows = _read_gpx(filename)
-    elif name.endswith(('.fit', '.fit.gz')):
-        rows = _read_fit(filename)
-    else:
-        return None
-
-    df = pd.DataFrame(rows, columns=['timestamp', 'latitude', 'longitude', 'heart_rate'])
-    df['timestamp'] = pd.to_datetime(df['timestamp'], format='mixed', errors='coerce', utc=True)
-    for col in ('latitude', 'longitude', 'heart_rate'):
-        df[col] = pd.to_numeric(df[col], errors='coerce')
-    return df.dropna(subset=['timestamp'])
-
-
-def first_coords(recording):
-    """First plausible GPS coordinate in an already-parsed recording."""
-    if recording is None or recording.empty:
-        return None, None
-    gps = recording.dropna(subset=['latitude', 'longitude'])
-    gps = gps[
-        gps['latitude'].between(-90, 90)
-        & gps['longitude'].between(-180, 180)
-        & ~((gps['latitude'] == 0) & (gps['longitude'] == 0))    # (0, 0) = no fix
-    ]
-    if gps.empty:
-        return None, None
-    first = gps.iloc[0]
-    return float(first['latitude']), float(first['longitude'])
 
 
 # ---------- Classification and dates ----------
