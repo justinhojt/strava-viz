@@ -7,7 +7,8 @@ import pandas as pd
 import config
 
 H = config.CHART_HEIGHT
-CLUSTER = 'cluster_name'
+CLUSTER = 'Cluster Name'
+ZONE_ROW_HEIGHT = 30
 
 
 def style_chart(chart, theme, *, height, legend_orient='bottom'):
@@ -33,57 +34,57 @@ def style_chart(chart, theme, *, height, legend_orient='bottom'):
 def plot_donut(df, *, theme):
     counts = (
         df['Activity Type'].astype('string').fillna('Unspecified').value_counts()
-        .rename_axis('activity')
-        .reset_index(name='activities')
+        .rename_axis('Activity')
+        .reset_index(name='Count')
     )
-    total = counts['activities'].sum()
-    counts['share'] = counts['activities'] / total
-    counts['slice_order'] = range(len(counts))
-    counts['slice_label'] = counts['share'].map(
+    total = counts['Count'].sum()
+    counts['Share'] = counts['Count'] / total
+    counts['Order'] = range(len(counts))
+    counts['Slice label'] = counts['Share'].map(
         lambda share: f'{share:.0%}' if share >= 0.07 else ''
     )
-    counts['legend_label'] = [
+    counts['Legend'] = [
         f'{activity} · {share:.1%}'
-        for activity, share in zip(counts['activity'], counts['share'])
+        for activity, share in zip(counts['Activity'], counts['Share'])
     ]
 
     colors = config.ACTIVITY_MIX_COLORS.copy()
     extra_colors = cycle(config.ACTIVITY_MIX_EXTRA_COLORS)
-    for activity in sorted(set(counts['activity']) - colors.keys()):
+    for activity in sorted(set(counts['Activity']) - colors.keys()):
         colors[activity] = next(extra_colors)
 
     base = alt.Chart(counts).encode(
-        theta=alt.Theta('activities:Q').stack(True),
-        order=alt.Order('slice_order:Q', sort='ascending'),
-        detail='activity:N',
+        theta=alt.Theta('Count:Q').stack(True),
+        order=alt.Order('Order:Q', sort='ascending'),
+        detail='Activity:N',
     )
     arcs = base.mark_arc(
         innerRadius=46, outerRadius=68, padAngle=0.025, strokeWidth=0,
     ).encode(
         color=alt.Color(
-            'legend_label:N',
+            'Legend:N',
             scale=alt.Scale(
-                domain=counts['legend_label'].tolist(),
-                range=counts['activity'].map(colors).tolist(),
+                domain=counts['Legend'].tolist(),
+                range=counts['Activity'].map(colors).tolist(),
             ),
             legend=alt.Legend(
                 title=None, orient='right', direction='vertical', labelLimit=190,
             ),
         ),
         tooltip=[
-            alt.Tooltip('activity:N', title='Activity'),
-            alt.Tooltip('activities:Q', title='Activities', format=',d'),
-            alt.Tooltip('share:Q', title='Share', format='.1%'),
+            alt.Tooltip('Activity:N'),
+            alt.Tooltip('Count:Q', title='Activities', format=',d'),
+            alt.Tooltip('Share:Q', format='.1%'),
         ],
     )
     labels = base.mark_text(radius=83, size=11, color=theme['text']).encode(
-        text='slice_label:N',
+        text='Slice label:N',
     )
 
-    center = alt.Chart(pd.DataFrame({'total': [f'{total:,}']}))
+    center = alt.Chart(pd.DataFrame({'Total': [f'{total:,}']}))
     count = center.mark_text(
         dy=-8, size=25, fontWeight=600, color=theme['text'],
-    ).encode(text='total:N')
+    ).encode(text='Total:N')
     caption = center.mark_text(dy=13, size=11, color=theme['muted']).encode(
         text=alt.value('activities'),
     )
@@ -93,28 +94,27 @@ def plot_donut(df, *, theme):
 
 
 def plot_monthly_distance(distance_runs, months, *, theme):
-    """`distance_runs` needs: Activity Date, distance_km."""
     monthly = (
         distance_runs.assign(
-            month=distance_runs['Activity Date'].dt.to_period('M').dt.to_timestamp(),
+            Month=distance_runs['Activity Date'].dt.to_period('M').dt.to_timestamp(),
         )
-        .groupby('month')['distance_km']
+        .groupby('Month')['Distance km']
         .sum()
         .reindex(months, fill_value=0)
-        .rename_axis('month')
+        .rename_axis('Month')
         .reset_index()
     )
     chart = alt.Chart(monthly).mark_bar(
         color=config.ACCENT, cornerRadiusTopLeft=3, cornerRadiusTopRight=3,
     ).encode(
         x=alt.X(
-            'yearmonth(month):T', title=None,
+            'yearmonth(Month):T', title=None,
             axis=alt.Axis(format='%b %y', tickCount=6, labelOverlap='greedy', grid=False),
         ),
-        y=alt.Y('distance_km:Q', title='km', axis=alt.Axis(tickCount=4)),
+        y=alt.Y('Distance km:Q', title='km', axis=alt.Axis(tickCount=4)),
         tooltip=[
-            alt.Tooltip('month:T', title='Month', format='%b %Y'),
-            alt.Tooltip('distance_km:Q', title='Distance (km)', format=',.1f'),
+            alt.Tooltip('Month:T', format='%b %Y'),
+            alt.Tooltip('Distance km:Q', title='Distance (km)', format=',.1f'),
         ],
     )
     return style_chart(chart, theme, height=H['compact'])
@@ -141,36 +141,32 @@ def _elapsed_axis(duration):
 
 def _hr_zone_color(labels):
     return alt.Color(
-        'zone:N',
+        'Zone:N',
         scale=alt.Scale(domain=list(labels), range=list(config.HR_ZONE_COLORS)),
         legend=None,
     )
 
 
 def _plot_activity_series(data, metric, unit, *, theme, bands=None):
-    """Draw recorded segments and dotted connections across gaps.
-
-    `data` needs: elapsed_seconds, elapsed, and `metric`; optionally segment_id.
-    `bands` needs: zone, lower, upper.
-    """
-    data = data.sort_values('elapsed_seconds', kind='stable')
+    """Draw recorded segments and dotted connections across gaps."""
+    data = data.sort_values('Elapsed seconds', kind='stable')
     segments = (
         data['segment_id'] if 'segment_id' in data
-        else data['elapsed_seconds'].diff().gt(config.MAX_GAP_SECONDS).cumsum()
+        else data['Elapsed seconds'].diff().gt(config.MAX_GAP_SECONDS).cumsum()
     )
     # A sensor can miss readings even while the recording itself continues.
-    samples = data[['elapsed_seconds', 'elapsed', metric]].assign(
+    samples = data[['Elapsed seconds', 'Elapsed', metric]].assign(
         plot_segment=segments + data[metric].isna().cumsum(),
     ).dropna(subset=[metric])
     previous_segment = samples['plot_segment'].shift()
     bridges = samples.assign(
-        previous_seconds=samples['elapsed_seconds'].shift(),
+        previous_seconds=samples['Elapsed seconds'].shift(),
         previous_value=samples[metric].shift(),
     ).loc[previous_segment.notna() & samples['plot_segment'].ne(previous_segment)]
 
-    duration = max(1, float(data['elapsed_seconds'].max()))
+    duration = max(1, float(data['Elapsed seconds'].max()))
     x = alt.X(
-        'elapsed_seconds:Q',
+        'Elapsed seconds:Q',
         title='Elapsed time (m:ss)',
         scale=alt.Scale(domain=[0, duration], nice=False),
         axis=_elapsed_axis(duration),
@@ -182,10 +178,10 @@ def _plot_activity_series(data, metric, unit, *, theme, bands=None):
         high = math.ceil((samples[metric].max() + 4) / 5) * 5
         y_scale = alt.Scale(domain=[low, high], nice=False)
         visible = bands.assign(
-            lower=bands['lower'].clip(lower=low),
-            upper=bands['upper'].clip(upper=high),
+            Lower=bands['Lower'].clip(lower=low),
+            Upper=bands['Upper'].clip(upper=high),
         )
-        visible = visible.loc[visible['lower'] < visible['upper']]
+        visible = visible.loc[visible['Lower'] < visible['Upper']]
 
     y = alt.Y(
         f'{metric}:Q', title=unit, scale=y_scale,
@@ -203,7 +199,7 @@ def _plot_activity_series(data, metric, unit, *, theme, bands=None):
         y=y,
         detail='plot_segment:N',
         tooltip=[
-            alt.Tooltip('elapsed:N', title='Elapsed'),
+            alt.Tooltip('Elapsed:N'),
             alt.Tooltip(f'{metric}:Q', title=unit, format='.0f'),
         ],
     )
@@ -213,8 +209,8 @@ def _plot_activity_series(data, metric, unit, *, theme, bands=None):
     shading = alt.Chart(visible).mark_rect(opacity=0.15).encode(
         x=alt.value(0),
         x2=alt.value('width'),
-        y=alt.Y('lower:Q', scale=y_scale, title=unit),
-        y2='upper:Q',
+        y=alt.Y('Lower:Q', scale=y_scale, title=unit),
+        y2='Upper:Q',
         color=_hr_zone_color(config.HR_ZONE_LABELS),
     )
     return style_chart(shading + dotted + solid, theme, height=H['standard'])
@@ -231,27 +227,23 @@ def plot_ele_series(df, *, theme):
 
 
 def plot_hr_zones(zone_counts, labels, *, theme):
-    """`zone_counts` needs: zone, minutes."""
     zones = zone_counts.assign(
-        label=zone_counts['minutes'].map(lambda minutes: f'{minutes:.1f} min'),
+        Label=zone_counts['Minutes'].map(lambda minutes: f'{minutes:.1f} min'),
     )
     base = alt.Chart(zones).encode(
-        y=alt.Y('zone:N', sort=labels,
+        y=alt.Y('Zone:N', sort=labels,
                 axis=alt.Axis(title=None, ticks=False, domain=False, labelPadding=8)),
-        x=alt.X('minutes:Q', axis=None,
-                scale=alt.Scale(domain=[0, max(1, zones['minutes'].max() * 1.28)], nice=False)),
+        x=alt.X('Minutes:Q', axis=None,
+                scale=alt.Scale(domain=[0, max(1, zones['Minutes'].max() * 1.28)], nice=False)),
     )
     bars = base.mark_bar(size=22, cornerRadiusEnd=4).encode(
         color=_hr_zone_color(labels),
-        tooltip=[
-            alt.Tooltip('zone:N', title='Zone'),
-            alt.Tooltip('minutes:Q', title='Minutes', format='.2f'),
-        ],
+        tooltip=[alt.Tooltip('Zone:N'), alt.Tooltip('Minutes:Q', format='.2f')],
     )
     values = base.mark_text(
         align='left', baseline='middle', dx=6, size=12, color=theme['text'],
-    ).encode(text='label:N')
-    return style_chart(bars + values, theme, height=H['zone_row'] * len(labels))
+    ).encode(text='Label:N')
+    return style_chart(bars + values, theme, height=ZONE_ROW_HEIGHT * len(labels))
 
 
 # ---------- Aerobic efficiency ----------
@@ -264,7 +256,7 @@ def plot_aero(runs, *, theme):
     )
 
     series = alt.Color(
-        'series:N',
+        'Series:N',
         scale=alt.Scale(
             domain=['Individual run', average_label],
             range=[theme['muted'], config.ACCENT],
@@ -278,7 +270,7 @@ def plot_aero(runs, *, theme):
 
     points = (
         alt.Chart(runs)
-        .transform_calculate(series="'Individual run'")
+        .transform_calculate(Series="'Individual run'")
         .mark_circle(size=32, opacity=0.45)
         .encode(
             x=x,
@@ -292,7 +284,7 @@ def plot_aero(runs, *, theme):
     )
     average = (
         alt.Chart(trend)
-        .transform_calculate(series=f"'{average_label}'")
+        .transform_calculate(Series=f"'{average_label}'")
         .mark_line(strokeWidth=2.8, point=alt.OverlayMarkDef(size=13, filled=True))
         .encode(
             x=x,
@@ -308,62 +300,58 @@ def plot_aero(runs, *, theme):
 
 
 def plot_prediction_error(mean_mae, *, theme):
-    """`mean_mae` is a Series of MAE (bpm) indexed by model name."""
-    errors = mean_mae.rename_axis('model').reset_index(name='mae')
-    errors['label'] = errors['mae'].map('{:.2f}'.format)
-    displayed = errors['mae'].round(2)
-    errors['lowest_error'] = displayed.eq(displayed.min())
+    errors = mean_mae.rename_axis('Model').reset_index(name='MAE')
+    errors['Label'] = errors['MAE'].map('{:.2f}'.format)
+    displayed = errors['MAE'].round(2)
+    errors['Lowest error'] = displayed.eq(displayed.min())
 
     # Reserve room for the longest label, so nothing is truncated
-    label_width = errors['model'].str.len().max() * 6.5 + 8
+    label_width = errors['Model'].str.len().max() * 6.5 + 8
 
     base = alt.Chart(errors).encode(
         y=alt.Y(
-            'model:N', sort=errors['model'].tolist(),
+            'Model:N', sort=errors['Model'].tolist(),
             axis=alt.Axis(
                 title=None, ticks=False, domain=False,
                 labelAlign='left', labelPadding=label_width, labelLimit=0,
             ),
         ),
-        x=alt.X('mae:Q', axis=None,
-                scale=alt.Scale(domain=[0, max(1, errors['mae'].max() * 1.18)], nice=False)),
+        x=alt.X('MAE:Q', axis=None,
+                scale=alt.Scale(domain=[0, max(1, errors['MAE'].max() * 1.18)], nice=False)),
     )
     bars = base.mark_bar(size=23, cornerRadiusEnd=4).encode(
         color=alt.condition(
-            alt.datum.lowest_error, alt.value(config.ACCENT), alt.value(theme['muted']),
+            alt.datum['Lowest error'], alt.value(config.ACCENT), alt.value(theme['muted']),
         ),
-        tooltip=[
-            alt.Tooltip('model:N', title='Model'),
-            alt.Tooltip('mae:Q', title='MAE (bpm)', format='.2f'),
-        ],
+        tooltip=[alt.Tooltip('Model:N'), alt.Tooltip('MAE:Q', title='MAE (bpm)', format='.2f')],
     )
     labels = base.mark_text(align='left', dx=6, color=theme['text'], size=12).encode(
-        text='label:N',
+        text='Label:N',
     )
     return style_chart(bars + labels, theme, height=H['standard'])
 
 
 def plot_heat_effect(heat_index, adjusted_bpm, fitted_bpm, *, theme):
     points = pd.DataFrame({
-        'heat_index': heat_index.to_numpy(),
-        'heart_rate': adjusted_bpm.to_numpy(),
+        'Heat index': heat_index.to_numpy(),
+        'Heart rate': adjusted_bpm.to_numpy(),
     })
     fitted = pd.DataFrame({
-        'heat_index': heat_index.to_numpy(),
-        'heart_rate': fitted_bpm.to_numpy(),
-    }).sort_values('heat_index')
+        'Heat index': heat_index.to_numpy(),
+        'Heart rate': fitted_bpm.to_numpy(),
+    }).sort_values('Heat index')
 
-    x = alt.X('heat_index:Q', title='Heat index (°HI)', scale=alt.Scale(zero=False),
+    x = alt.X('Heat index:Q', title='Heat index (°HI)', scale=alt.Scale(zero=False),
               axis=alt.Axis(tickCount=5, grid=False))
-    y = alt.Y('heart_rate:Q', title='Heart rate (bpm)', scale=alt.Scale(zero=False))
+    y = alt.Y('Heart rate:Q', title='Heart rate (bpm)', scale=alt.Scale(zero=False))
 
     dots = alt.Chart(points).mark_circle(
         color=theme['muted'], opacity=0.55, size=35,
     ).encode(
         x=x, y=y,
         tooltip=[
-            alt.Tooltip('heat_index:Q', title='Heat index', format='.2f'),
-            alt.Tooltip('heart_rate:Q', title='Adjusted heart rate (bpm)', format='.2f'),
+            alt.Tooltip('Heat index:Q', format='.2f'),
+            alt.Tooltip('Heart rate:Q', title='Adjusted heart rate (bpm)', format='.2f'),
         ],
     )
     line = alt.Chart(fitted).mark_line(color=config.ACCENT, strokeWidth=2.5).encode(x=x, y=y)
@@ -371,41 +359,38 @@ def plot_heat_effect(heat_index, adjusted_bpm, fitted_bpm, *, theme):
 
 
 # ---------- Fitness, fatigue & form ----------
-LOAD_LABELS = {'ctl': 'Fitness (CTL)', 'atl': 'Fatigue (ATL)'}
-
-
 def _load_date_axis():
     return alt.X(
-        'date:T', title=None,
+        'Date:T', title=None,
         axis=alt.Axis(format='%d %b %y', tickCount=7, labelOverlap='greedy', grid=False),
     )
 
 
 def _date_marker(selected_date, x, theme):
-    return alt.Chart(pd.DataFrame({'date': [pd.Timestamp(selected_date)]})).mark_rule(
+    return alt.Chart(pd.DataFrame({'Date': [pd.Timestamp(selected_date)]})).mark_rule(
         color=theme['text'], strokeDash=[4, 4], strokeWidth=1.5, opacity=0.7,
     ).encode(x=x)
 
 
 def plot_fitness_fatigue(days, selected_date=None, *, theme):
-    """`days` needs: date, ctl, atl."""
-    data = days[['date', *LOAD_LABELS]].melt(
-        id_vars='date', var_name='metric', value_name='load',
+    metrics = ['Fitness (CTL)', 'Fatigue (ATL)']
+    data = (
+        days[['Date', 'CTL', 'ATL']]
+        .rename(columns={'CTL': metrics[0], 'ATL': metrics[1]})
+        .melt(id_vars='Date', var_name='Metric', value_name='Load')
     )
-    data['metric'] = data['metric'].map(LOAD_LABELS)
-
     x = _load_date_axis()
     line = alt.Chart(data).mark_line(strokeWidth=2.4, point=len(days) == 1).encode(
         x=x,
-        y=alt.Y('load:Q', title='Training load'),
+        y=alt.Y('Load:Q', title='Training load'),
         color=alt.Color(
-            'metric:N', title=None,
-            scale=alt.Scale(domain=list(LOAD_LABELS.values()), range=list(config.LOAD_LINE_COLORS)),
+            'Metric:N', title=None,
+            scale=alt.Scale(domain=metrics, range=list(config.LOAD_LINE_COLORS)),
         ),
         tooltip=[
-            alt.Tooltip('date:T', title='Date', format='%d %b %Y'),
-            alt.Tooltip('metric:N', title='Metric'),
-            alt.Tooltip('load:Q', title='Load', format='.2f'),
+            alt.Tooltip('Date:T', format='%d %b %Y'),
+            alt.Tooltip('Metric:N'),
+            alt.Tooltip('Load:Q', format='.2f'),
         ],
     )
     if selected_date is not None:
@@ -414,9 +399,8 @@ def plot_fitness_fatigue(days, selected_date=None, *, theme):
 
 
 def plot_tsb_zones(days, selected_date=None, *, theme):
-    """`days` needs: date, tsb."""
-    data = days[['date', 'tsb']]
-    values = data['tsb'].dropna()
+    data = days[['Date', 'TSB']]
+    values = data['TSB'].dropna()
 
     zones = config.TSB_ZONES
     balance = zones[-1].lower    # the line between "maintenance" and "fresh"
@@ -428,18 +412,18 @@ def plot_tsb_zones(days, selected_date=None, *, theme):
     scale = alt.Scale(domain=[low, high], nice=False, zero=False)
 
     bands = pd.DataFrame([
-        {'zone': z.label, 'lower': max(low, z.lower), 'upper': min(high, z.upper)}
+        {'Zone': z.label, 'Lower': max(low, z.lower), 'Upper': min(high, z.upper)}
         for z in zones
     ])
-    bands = bands.loc[bands['lower'] < bands['upper']]
+    bands = bands.loc[bands['Lower'] < bands['Upper']]
 
     shading = alt.Chart(bands).mark_rect(opacity=0.30).encode(
         x=alt.value(0),
         x2=alt.value('width'),
-        y=alt.Y('lower:Q', title='Training stress balance', scale=scale),
-        y2='upper:Q',
+        y=alt.Y('Lower:Q', title='Training stress balance', scale=scale),
+        y2='Upper:Q',
         color=alt.Color(
-            'zone:N', title=None,
+            'Zone:N', title=None,
             scale=alt.Scale(domain=[z.label for z in zones], range=[z.color for z in zones]),
             legend=alt.Legend(symbolType='square', symbolOpacity=1, columns=2),
         ),
@@ -450,10 +434,10 @@ def plot_tsb_zones(days, selected_date=None, *, theme):
         color=theme['text'], strokeWidth=2.6, point=len(values) == 1,
     ).encode(
         x=x,
-        y=alt.Y('tsb:Q', title='Training stress balance', scale=scale),
+        y=alt.Y('TSB:Q', title='Training stress balance', scale=scale),
         tooltip=[
-            alt.Tooltip('date:T', title='Date', format='%d %b %Y'),
-            alt.Tooltip('tsb:Q', title='Form (TSB)', format='.2f'),
+            alt.Tooltip('Date:T', format='%d %b %Y'),
+            alt.Tooltip('TSB:Q', title='Form (TSB)', format='.2f'),
         ],
     )
     chart = shading
@@ -464,7 +448,7 @@ def plot_tsb_zones(days, selected_date=None, *, theme):
 
 # ---------- Run clusters ----------
 def plot_cluster_efficiency(points, colors, *, theme):
-    """`points` needs: run_time, aero_ratio, rolling_ratio, cluster_name."""
+    """`points` needs: run_time, aero_ratio, rolling_ratio, Cluster Name."""
     average_label = f'{config.BASELINE_LABEL} average'
     trend = (
         points.sort_values('run_time', kind='stable')
@@ -489,7 +473,7 @@ def plot_cluster_efficiency(points, colors, *, theme):
         color=color,
         tooltip=[
             alt.Tooltip('run_time:T', title='Run date', format='%d %b %Y'),
-            alt.Tooltip(f'{CLUSTER}:N', title='Cluster'),
+            alt.Tooltip(f'{CLUSTER}:N'),
             alt.Tooltip('aero_ratio:Q', title='Efficiency ratio', format='.2f'),
         ],
     )
@@ -499,7 +483,7 @@ def plot_cluster_efficiency(points, colors, *, theme):
         color=color,
         tooltip=[
             alt.Tooltip('run_time:T', title='Run date', format='%d %b %Y'),
-            alt.Tooltip(f'{CLUSTER}:N', title='Cluster'),
+            alt.Tooltip(f'{CLUSTER}:N'),
             alt.Tooltip('rolling_ratio:Q', title=average_label, format='.2f'),
         ],
     )
@@ -514,10 +498,7 @@ def plot_silhouette(scores, best_k, *, theme):
             axis=alt.Axis(values=scores['k'].tolist(), format='d', grid=False),
         ),
         y=alt.Y('score:Q', title='Silhouette score', scale=alt.Scale(zero=False)),
-        tooltip=[
-            alt.Tooltip('k:Q', title='k', format='d'),
-            alt.Tooltip('score:Q', title='Silhouette score', format='.3f'),
-        ],
+        tooltip=[alt.Tooltip('k:Q', format='d'), alt.Tooltip('score:Q', format='.3f')],
     )
     line = base.mark_line(color=config.CHART_SECONDARY, point=True)
     best = base.transform_filter(alt.datum.k == best_k)
