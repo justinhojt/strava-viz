@@ -45,11 +45,6 @@ def process_timestamps(df):
     return df
 
 
-def to_local(timestamps, tz):
-    """Display helper: pass the activity's own `local_tz` from the CSV."""
-    return timestamps.dt.tz_convert(tz).dt.tz_localize(None)
-
-
 def _open_activity(filename, mode, **kwargs):
     path = os.path.join(config.DATA_DIR, filename)
     if not os.path.exists(path):
