@@ -11,7 +11,7 @@ from tqdm import tqdm
 
 import config
 from utils.functions import get_trimp_for_row
-from utils.recordings import read_recording, first_coords
+from utils.parse_recordings import read_recording, first_coords
 
 # Silence only the noisy libraries so the progress bar stays clean.
 # Everything else (including our own warnings) is still shown.
