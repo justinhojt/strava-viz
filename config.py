@@ -61,6 +61,7 @@ DEFAULT_HR_REST = 75
 DEFAULT_GENDER = 'male'
 
 # ---------- Activity types ----------
+RUN_TYPES = ('Run', 'Trail Run')
 STRENGTH_TYPES = ('Workout', 'Weight Training')
 NON_DISTANCE_TYPES = STRENGTH_TYPES       # No meaningful distance, excluded from distance totals
 STRENGTH_TRIMP_PER_HOUR = 40              # Flat TRIMP/h, since HR underestimates lifting effort
