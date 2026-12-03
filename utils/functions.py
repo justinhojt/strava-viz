@@ -184,11 +184,3 @@ def tsb_zone(value):
 def format_clock(seconds):
     minutes, seconds = divmod(int(seconds), 60)
     return f'{minutes}:{seconds:02d}'
-
-
-def filter_to_last_activity(df):
-    if 'trimps' in df.columns:
-        last = df.loc[df['trimps'] > 0, 'Date'].max()
-        if pd.notna(last):
-            return df.loc[df['Date'] <= last]
-    return df
