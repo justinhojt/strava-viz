@@ -3,13 +3,9 @@ import streamlit as st
 
 import config
 from utils.data_loader import get_summary, load_recording
-from utils.functions import get_trimp_for_row, format_clock
-from utils.plots import (
-    plot_ele_series,
-    plot_hr_series,
-    plot_hr_zones,
-)
-from utils.ui import setup_page, get_theme
+from utils.functions import format_clock, get_trimp_for_row
+from utils.plots import plot_ele_series, plot_hr_series, plot_hr_zones
+from utils.ui import get_theme, metric_card, setup_page
 
 
 def optional_metric(value, format_string):
@@ -64,7 +60,7 @@ def build_metrics(session, selected_type, trimp):
         ('Training load', optional_metric(trimp, '{:.2f}')),
     ]
 
-    if selected_type in ('Workout', 'Weight Training'):
+    if selected_type in config.STRENGTH_TYPES:
         return [('Moving time', moving_label), *hr_metrics], 2
 
     swim = selected_type == 'Swim'
@@ -83,6 +79,7 @@ def build_metrics(session, selected_type, trimp):
         ('Pace (min/100 m)' if swim else 'Pace (min/km)', pace),
         *hr_metrics,
     ], 3
+
 
 setup_page()
 theme = get_theme()
@@ -124,29 +121,26 @@ if recorded is None:
 if recorded.empty:
     st.warning('The activity file contains no recorded samples.')
 
-trimp = get_trimp_for_row(session, recorded)
-metrics, metric_columns = build_metrics(session, selected_type, trimp)
 series = prepare_series(recorded)
-
 has_hr = 'heart_rate' in series and series['heart_rate'].notna().any()
 has_elevation = 'elevation' in series and series['elevation'].notna().any()
 
-# ---------- Layout ----------
-theme = get_theme()
+# Strength sessions are scored from moving time; everything else needs heart rate
+has_load = selected_type in config.STRENGTH_TYPES or has_hr
+trimp = get_trimp_for_row(session, recorded) if has_load else None
+metrics, metric_columns = build_metrics(session, selected_type, trimp)
 
+# ---------- Layout ----------
 kpis, time_in_zones = st.columns(2, gap='small')
-with kpis.container(border=True):
-    st.markdown('## Session metrics')
+
+with metric_card(kpis, 'Session metrics'):
     columns = st.columns(metric_columns)
     for i, (label, value) in enumerate(metrics):
         columns[i % metric_columns].metric(label, value)
 
-if has_hr:
-    labels, bands, zone_minutes = zone_bands_and_minutes(series)
-
-with time_in_zones.container(border=True):
-    st.markdown('## Time in heart rate zones')
+with metric_card(time_in_zones, 'Time in heart rate zones'):
     if has_hr:
+        labels, bands, zone_minutes = zone_bands_and_minutes(series)
         st.altair_chart(plot_hr_zones(zone_minutes, labels, theme=theme), width='stretch')
     else:
         st.caption('No timed heart rate data for this session.')
