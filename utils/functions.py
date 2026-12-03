@@ -88,7 +88,7 @@ def compute_heat_index(temp_c, rh):
 def get_steady_runs(summary_df):
     """Steady-state runs with every field the analysis pages need."""
     runs = summary_df.loc[
-        (summary_df['Activity Type'] in config.RUN_TYPES) & (summary_df['workout_style'] == 'Steady State')
+        (summary_df['Activity Type'].isin(config.RUN_TYPES)) & (summary_df['workout_style'] == 'Steady State')
     ]
     runs = runs.loc[
         (runs['Average Grade Adjusted Pace'] > 0)
