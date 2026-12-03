@@ -8,7 +8,6 @@ import config
 
 H = config.CHART_HEIGHT
 CLUSTER = 'Cluster Name'
-ZONE_ROW_HEIGHT = 30
 
 
 def style_chart(chart, theme, *, height, legend_orient='bottom'):
@@ -243,7 +242,7 @@ def plot_hr_zones(zone_counts, labels, *, theme):
     values = base.mark_text(
         align='left', baseline='middle', dx=6, size=12, color=theme['text'],
     ).encode(text='Label:N')
-    return style_chart(bars + values, theme, height=ZONE_ROW_HEIGHT * len(labels))
+    return style_chart(bars + values, theme, height=30 * len(labels))
 
 
 # ---------- Aerobic efficiency ----------
