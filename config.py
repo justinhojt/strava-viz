@@ -91,7 +91,6 @@ ML_CV_SPLITS = 4
 
 # ---------- Timezone fallback ----------
 TIMEZONE_TARGET = 'Asia/Singapore'
-TIMEZONE_OFFSET_HOURS = 8
 
 # ---------- Run clustering ----------
 KMEANS_MIN_RUNS = 20
