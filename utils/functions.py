@@ -88,6 +88,7 @@ def compute_heat_index(temp_c, rh):
 
 
 def get_steady_runs(summary_df):
+    """Steady-state runs with every field the analysis pages need."""
     runs = summary_df.loc[
         (summary_df['Activity Type'] == 'Run') & (summary_df['workout_style'] == 'Steady State')
     ]
@@ -100,7 +101,12 @@ def get_steady_runs(summary_df):
     runs['hrr'] = hrr_fraction(runs['Average Heart Rate'])
     runs = runs.loc[runs['hrr'] > config.MIN_HRR_FRACTION].copy()
     runs['aero_ratio'] = runs['Average Grade Adjusted Pace'] / runs['hrr']
-    return runs
+    runs['duration_min'] = clean_numeric(runs['Moving Time']) / 60
+    runs['distance_km'] = clean_numeric(runs['Distance']) / 1000
+
+    required = ['Activity Date', 'Average Grade Adjusted Pace', 'hrr', 'aero_ratio',
+                'duration_min', 'distance_km']
+    return runs.replace([np.inf, -np.inf], np.nan).dropna(subset=required).copy()
 
 
 def name_clusters(df):
