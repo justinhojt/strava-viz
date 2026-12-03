@@ -91,7 +91,7 @@ ML_BASELINE_HUMIDITY = 80.0
 ML_CV_SPLITS = 4
 
 # ---------- Timezone fallback ----------
-TIMEZONE_TARGET = 'Asia/Singapore'
+TIMEZONE_FALLBACK = 'Asia/Singapore'
 
 # ---------- Run clustering ----------
 KMEANS_MIN_RUNS = 20
