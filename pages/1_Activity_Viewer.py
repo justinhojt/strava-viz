@@ -162,9 +162,9 @@ with metric_card(time_in_zones, 'Time in heart rate zones'):
         st.caption('No timed heart rate data for this session.')
 
 if has_hr:
-    st.markdown('## Heart rate')
+    st.header('Heart rate')
     st.altair_chart(plot_hr_series(series, bands=bands, theme=theme), width='stretch')
 
 if has_elevation:
-    st.markdown('## Elevation')
+    st.header('Elevation')
     st.altair_chart(plot_ele_series(series, theme=theme), width='stretch')
