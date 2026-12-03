@@ -6,7 +6,9 @@ import pandas as pd
 
 import config
 
-H = config.CHART_HEIGHT
+HEIGHT = config.CHART_HEIGHT
+CLUSTER = 'Cluster Name'
+
 
 def style_chart(chart, theme, *, height, legend_orient='bottom'):
     font = config.CHART_FONT
@@ -27,7 +29,7 @@ def style_chart(chart, theme, *, height, legend_orient='bottom'):
     )
 
 
-# ---------- 'Cluster Name'ome ----------
+# ---------- Home ----------
 def plot_donut(df, *, theme):
     counts = (
         df['Activity Type'].astype('string').fillna('Unspecified').value_counts()
@@ -86,7 +88,7 @@ def plot_donut(df, *, theme):
         text=alt.value('activities'),
     )
     return style_chart(
-        alt.layer(arcs, labels, count, caption), theme, height=H['compact'],
+        alt.layer(arcs, labels, count, caption), theme, height=HEIGHT['compact'],
     )
 
 
@@ -114,7 +116,7 @@ def plot_monthly_distance(distance_runs, months, *, theme):
             alt.Tooltip('Distance km:Q', title='Distance (km)', format=',.1f'),
         ],
     )
-    return style_chart(chart, theme, height=H['compact'])
+    return style_chart(chart, theme, height=HEIGHT['compact'])
 
 
 # ---------- Activity viewer ----------
@@ -201,7 +203,7 @@ def _plot_activity_series(data, metric, unit, *, theme, bands=None):
         ],
     )
     if bands is None or samples.empty:
-        return style_chart(dotted + solid, theme, height=H['standard'])
+        return style_chart(dotted + solid, theme, height=HEIGHT['standard'])
 
     shading = alt.Chart(visible).mark_rect(opacity=0.15).encode(
         x=alt.value(0),
@@ -210,7 +212,7 @@ def _plot_activity_series(data, metric, unit, *, theme, bands=None):
         y2='Upper:Q',
         color=_hr_zone_color(config.HR_ZONE_LABELS),
     )
-    return style_chart(shading + dotted + solid, theme, height=H['standard'])
+    return style_chart(shading + dotted + solid, theme, height=HEIGHT['standard'])
 
 
 def plot_hr_series(df, *, theme, bands=None):
@@ -293,7 +295,7 @@ def plot_aero(runs, *, theme):
             ],
         )
     )
-    return style_chart(points + average, theme, height=H['tall'])
+    return style_chart(points + average, theme, height=HEIGHT['tall'])
 
 
 def plot_prediction_error(mean_mae, *, theme):
@@ -325,7 +327,7 @@ def plot_prediction_error(mean_mae, *, theme):
     labels = base.mark_text(align='left', dx=6, color=theme['text'], size=12).encode(
         text='Label:N',
     )
-    return style_chart(bars + labels, theme, height=H['standard'])
+    return style_chart(bars + labels, theme, height=HEIGHT['standard'])
 
 
 def plot_heat_effect(heat_index, adjusted_bpm, fitted_bpm, *, theme):
@@ -352,7 +354,7 @@ def plot_heat_effect(heat_index, adjusted_bpm, fitted_bpm, *, theme):
         ],
     )
     line = alt.Chart(fitted).mark_line(color=config.ACCENT, strokeWidth=2.5).encode(x=x, y=y)
-    return style_chart(dots + line, theme, height=H['standard'])
+    return style_chart(dots + line, theme, height=HEIGHT['standard'])
 
 
 # ---------- Fitness, fatigue & form ----------
@@ -392,7 +394,7 @@ def plot_fitness_fatigue(days, selected_date=None, *, theme):
     )
     if selected_date is not None:
         line = line + _date_marker(selected_date, x, theme)
-    return style_chart(line, theme, height=H['tall'])
+    return style_chart(line, theme, height=HEIGHT['tall'])
 
 
 def plot_tsb_zones(days, selected_date=None, *, theme):
@@ -440,22 +442,22 @@ def plot_tsb_zones(days, selected_date=None, *, theme):
     chart = shading
     if selected_date is not None:
         chart = chart + _date_marker(selected_date, x, theme)
-    return style_chart(chart + trace, theme, height=H['tall'])
+    return style_chart(chart + trace, theme, height=HEIGHT['tall'])
 
 
-# ---------- Run 'Cluster Name's ----------
-def plot_'Cluster Name'_efficiency(points, colors, *, theme):
-    """`points` needs: run_time, aero_ratio, rolling_ratio, 'Cluster Name' Name."""
+# ---------- Run clusters ----------
+def plot_cluster_efficiency(points, colors, *, theme):
+    """`points` needs: run_time, aero_ratio, rolling_ratio, Cluster Name."""
     average_label = f'{config.BASELINE_LABEL} average'
     trend = (
         points.sort_values('run_time', kind='stable')
-        .drop_duplicates(['Cluster Name', 'run_time'], keep='last')
+        .drop_duplicates([CLUSTER, 'run_time'], keep='last')
     )
 
-    active = set(points['Cluster Name'])
+    active = set(points[CLUSTER])
     names = [name for name in colors if name in active]
     color = alt.Color(
-        f'{'Cluster Name'}:N', title=None,
+        f'{CLUSTER}:N', title=None,
         scale=alt.Scale(domain=names, range=[colors[name] for name in names]),
         legend=alt.Legend(symbolType='square', symbolOpacity=1),
     )
@@ -470,7 +472,7 @@ def plot_'Cluster Name'_efficiency(points, colors, *, theme):
         color=color,
         tooltip=[
             alt.Tooltip('run_time:T', title='Run date', format='%d %b %Y'),
-            alt.Tooltip(f'{'Cluster Name'}:N'),
+            alt.Tooltip(f'{CLUSTER}:N'),
             alt.Tooltip('aero_ratio:Q', title='Efficiency ratio', format='.2f'),
         ],
     )
@@ -480,17 +482,17 @@ def plot_'Cluster Name'_efficiency(points, colors, *, theme):
         color=color,
         tooltip=[
             alt.Tooltip('run_time:T', title='Run date', format='%d %b %Y'),
-            alt.Tooltip(f'{'Cluster Name'}:N'),
+            alt.Tooltip(f'{CLUSTER}:N'),
             alt.Tooltip('rolling_ratio:Q', title=average_label, format='.2f'),
         ],
     )
-    return style_chart(dots + lines, theme, height=H['tall'])
+    return style_chart(dots + lines, theme, height=HEIGHT['tall'])
 
 
 def plot_silhouette(scores, best_k, *, theme):
     base = alt.Chart(scores).encode(
         x=alt.X(
-            'k:Q', title='Number of 'Cluster Name's (k)',
+            'k:Q', title='Number of clusters (k)',
             scale=alt.Scale(domain=[scores['k'].min() - 0.5, scores['k'].max() + 0.5], nice=False),
             axis=alt.Axis(values=scores['k'].tolist(), format='d', grid=False),
         ),
@@ -504,4 +506,4 @@ def plot_silhouette(scores, best_k, *, theme):
         text=alt.value(f'Best k = {best_k}'),
     )
     chart = (line + point + label).properties(padding={'top': 20})
-    return style_chart(chart, theme, height=H['standard'])
+    return style_chart(chart, theme, height=HEIGHT['standard'])
