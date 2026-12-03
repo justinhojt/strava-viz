@@ -1,11 +1,15 @@
+import logging
+
 import pandas as pd
 import streamlit as st
 
 import config
 from utils.data_loader import get_summary, load_recording
-from utils.functions import format_clock, get_trimp_for_row
+from utils.functions import format_clock
 from utils.plots import plot_ele_series, plot_hr_series, plot_hr_zones
 from utils.ui import get_theme, metric_card, setup_page
+
+log = logging.getLogger(__name__)
 
 
 def optional_metric(value, format_string):
@@ -30,6 +34,23 @@ def prepare_series(recorded):
         if field in series:
             series[field] = pd.to_numeric(series[field], errors='coerce')
     return series
+
+
+def load_series(filename):
+    """Return (series, notice). series is None when the recording can't be used."""
+    try:
+        recorded = load_recording(filename)
+    except FileNotFoundError:
+        return None, 'The activity file is not available here, so only summary metrics are shown.'
+    except Exception:
+        log.warning('Could not read %s', filename, exc_info=True)
+        return None, 'The activity file could not be read, so only summary metrics are shown.'
+
+    if recorded is None:
+        return None, 'This session needs a GPX or FIT activity file to show charts.'
+    if recorded.empty:
+        return None, 'The activity file contains no recorded samples.'
+    return prepare_series(recorded), None
 
 
 def zone_bands_and_minutes(series):
@@ -113,21 +134,16 @@ st.title(f'{name}, {date.day} {date:%b %Y}' if pd.notna(date) else name)
 
 # ---------- Load data ----------
 with st.spinner('Loading session data…'):
-    recorded = load_recording(session['Filename'])
+    series, notice = load_series(session['Filename'])
+if notice:
+    st.info(notice)
 
-if recorded is None:
-    st.error('This session needs a GPX or FIT activity file.')
-    st.stop()
-if recorded.empty:
-    st.warning('The activity file contains no recorded samples.')
+has_hr = series is not None and 'heart_rate' in series and series['heart_rate'].notna().any()
+has_elevation = series is not None and 'elevation' in series and series['elevation'].notna().any()
 
-series = prepare_series(recorded)
-has_hr = 'heart_rate' in series and series['heart_rate'].notna().any()
-has_elevation = 'elevation' in series and series['elevation'].notna().any()
-
-# Strength sessions are scored from moving time; everything else needs heart rate
-has_load = selected_type in config.STRENGTH_TYPES or has_hr
-trimp = get_trimp_for_row(session, recorded) if has_load else None
+# Same saved value page 3 uses. Missing or zero means no usable load.
+trimp = session.get('trimp')
+trimp = trimp if pd.notna(trimp) and trimp > 0 else None
 metrics, metric_columns = build_metrics(session, selected_type, trimp)
 
 # ---------- Layout ----------
