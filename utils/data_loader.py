@@ -7,11 +7,6 @@ import config
 from utils.parse_recordings import read_recording
 
 
-def parse_utc(values):
-    """Timestamps from GPS files: always timezone-aware UTC."""
-    return pd.to_datetime(values, format='mixed', errors='coerce', utc=True)
-
-
 def parse_local_dates(values):
     """CSV dates: naive local wall-clock time, as written by refine_dataset.py."""
     parsed = pd.to_datetime(values, format='mixed', errors='coerce')
