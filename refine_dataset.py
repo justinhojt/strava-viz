@@ -25,12 +25,9 @@ PARTIAL_PATH = f'{_root}.partial{_ext}'  # Checkpoint removed after a complete r
 # Required by the app and protected during cleaning
 REQUIRED_COLUMNS = ['Filename', 'Activity Date', 'Activity Type', 'Moving Time', 'Elapsed Time']
 # Keep these columns even when their values are constant
-OPTIONAL_APP_COLUMNS = [
-    'Activity Name', 'Average Heart Rate', 'Max Heart Rate', 'Average Speed',
-    'Average Grade Adjusted Pace', 'Calories', 'Elevation Gain',
-]
+OPTIONAL_APP_COLUMNS = ['Activity Name', 'Average Heart Rate', 'Max Heart Rate', 'Average Speed',
+                        'Average Grade Adjusted Pace', 'Calories', 'Elevation Gain']
 PROTECTED_COLUMNS = {*REQUIRED_COLUMNS, *OPTIONAL_APP_COLUMNS, 'Distance'}
-
 WEATHER_COLUMNS = ['temperature_2m', 'relative_humidity_2m', 'wind_speed_10m']
 HR_SETTING_COLUMNS = ['trimp_hr_max', 'trimp_hr_rest', 'trimp_gender']
 # Reuse these columns when an activity needs no reprocessing
