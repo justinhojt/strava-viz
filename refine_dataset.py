@@ -13,21 +13,18 @@ import config
 from utils.functions import get_trimp_for_row
 from utils.parse_recordings import read_recording, first_coords
 
-# Silence only the noisy libraries so the progress bar stays clean.
-# Everything else (including our own warnings) is still shown.
+# Suppress noisy library logs without hiding other warnings
 for _name in ('gpxpy', 'streamlit'):
     logging.getLogger(_name).setLevel(logging.ERROR)
 
-# ---------- Paths (all derived from config) ----------
 RAW_CSV = os.path.join(config.DATA_DIR, 'activities.csv')
 OUTPUT_PATH = config.ACTIVITIES_CSV
 _root, _ext = os.path.splitext(OUTPUT_PATH)
-PARTIAL_PATH = f'{_root}.partial{_ext}'    # checkpoint; deleted after a complete run
+PARTIAL_PATH = f'{_root}.partial{_ext}'  # Checkpoint removed after a complete run
 
-# ---------- Columns ----------
-# The app breaks without these, so they are validated up front and never dropped.
+# Required by the app and protected during cleaning
 REQUIRED_COLUMNS = ['Filename', 'Activity Date', 'Activity Type', 'Moving Time', 'Elapsed Time']
-# Used by the pages when present. Kept even if every row has the same value.
+# Keep these columns even when their values are constant
 OPTIONAL_APP_COLUMNS = [
     'Activity Name', 'Average Heart Rate', 'Max Heart Rate', 'Average Speed',
     'Average Grade Adjusted Pace', 'Calories', 'Elevation Gain',
@@ -36,14 +33,14 @@ PROTECTED_COLUMNS = {*REQUIRED_COLUMNS, *OPTIONAL_APP_COLUMNS, 'Distance'}
 
 WEATHER_COLUMNS = ['temperature_2m', 'relative_humidity_2m', 'wind_speed_10m']
 HR_SETTING_COLUMNS = ['trimp_hr_max', 'trimp_hr_rest', 'trimp_gender']
-# Columns copied from the previous build when an activity doesn't need reprocessing
+# Reuse these columns when an activity needs no reprocessing
 CACHED_COLUMNS = ['Activity Date', 'local_tz', 'has_gps', 'trimp', *WEATHER_COLUMNS, *HR_SETTING_COLUMNS]
 
-CHECKPOINT_EVERY = 100    # save progress after this many freshly processed activities
+CHECKPOINT_EVERY = 100  # Save progress after this many newly processed activities
 
 
 def current_hr_settings():
-    """The settings TRIMP is computed with, saved next to every TRIMP value."""
+    '''Return current heart rate settings used for TRIMP calculation'''
     return {
         'trimp_hr_max': config.DEFAULT_HR_MAX,
         'trimp_hr_rest': config.DEFAULT_HR_REST,
@@ -51,8 +48,8 @@ def current_hr_settings():
     }
 
 
-# ---------- Cleaning ----------
 def clean_csv(file_path):
+    '''Cleans raw Strava activity export'''
     if not os.path.exists(file_path):
         raise FileNotFoundError(f'Could not find activities CSV at {file_path}')
 
@@ -62,31 +59,28 @@ def clean_csv(file_path):
     if missing:
         raise KeyError(f'The Strava export is missing required columns: {missing}')
 
-    # Drop rows with no linked activity file
     df = df.dropna(subset=['Filename'])
     if df.empty:
         raise ValueError('No activities in the export have a linked activity file.')
 
-    # The export has two distance columns: the first has inconsistent units, the
-    # second ("Distance.1") is in meters. Keep the second under the name "Distance".
+    # The first distance column has inconsistent units, second distance column always uses meters
     if 'Distance.1' in df.columns:
         df = df.drop(columns=['Distance'], errors='ignore').rename(columns={'Distance.1': 'Distance'})
     elif 'Distance' not in df.columns:
         raise KeyError('Expected a "Distance" column in the Strava export, but none was found.')
 
-    # Drop the remaining pandas-suffixed duplicates ("Elapsed Time.1", ...)
+    # Remove duplicate columns given numeric suffixes by pandas
     df = df.drop(columns=[col for col in df.columns if re.search(r'\.\d+$', col)])
 
-    # Drop constant columns, but never ones the app needs. A runs-only export has a
-    # constant "Activity Type" that must survive.
+    # Preserve activity type even when the export contains only runs
     constant = [col for col in df.columns if df[col].nunique() <= 1 and col not in PROTECTED_COLUMNS]
     df = df.drop(columns=constant)
 
     return df.reset_index(drop=True)
 
 
-# ---------- Classification and dates ----------
 def classify_style(row):
+    '''Classify an activity as interval or steady state based on the ratio of moving time to elapsed time'''
     avg_speed = row.get('Average Speed')
     moving, elapsed = row.get('Moving Time'), row.get('Elapsed Time')
     if pd.isna(avg_speed) or avg_speed == 0 or pd.isna(elapsed) or elapsed == 0 or pd.isna(moving):
@@ -95,7 +89,7 @@ def classify_style(row):
 
 
 def localize_date(raw_date, tz_name):
-    """Strava exports UTC. Convert to local wall-clock time (naive)."""
+    '''Convert a UTC date to local time without timezone information'''
     if pd.isna(raw_date):
         return raw_date
     if raw_date.tzinfo is None:
@@ -103,13 +97,13 @@ def localize_date(raw_date, tz_name):
     return raw_date.tz_convert(tz_name or config.TIMEZONE_FALLBACK).tz_localize(None)
 
 
-# ---------- Weather ----------
 def _num(value):
+    '''Convert a value to a float or return NaN if the value is None'''
     return np.nan if value is None else float(value)
 
 
 def get_weather(session, lat, lon, activity_start, duration_seconds, retries=3):
-    """Weather averaged over every hour the activity spans, weighted by overlap."""
+    '''Fetch weather and compute averages weighted by hourly activity overlap'''
     empty = {'temp': np.nan, 'humidity': np.nan, 'wind': np.nan}
     url = 'https://archive-api.open-meteo.com/v1/archive'
 
@@ -119,7 +113,7 @@ def get_weather(session, lat, lon, activity_start, duration_seconds, retries=3):
         'latitude': lat,
         'longitude': lon,
         'start_date': start_date,
-        'end_date': activity_end.strftime('%Y-%m-%d'),    # may differ if the run crosses midnight
+        'end_date': activity_end.strftime('%Y-%m-%d'),  # May differ if the run crosses midnight
         'hourly': ['temperature_2m', 'relative_humidity_2m', 'wind_speed_10m'],
         'timezone': 'auto',
     }
@@ -159,7 +153,7 @@ def get_weather(session, lat, lon, activity_start, duration_seconds, retries=3):
             if total_weight > 0:
                 return {key: value / total_weight for key, value in totals.items()}
 
-            # Fallback: nearest single hour (e.g. zero-length activity)
+            # Use the nearest hour when there is no overlap
             nearest = (times - activity_start).abs().argmin()
             return {'temp': _num(temps[nearest]), 'humidity': _num(hums[nearest]), 'wind': _num(winds[nearest])}
 
@@ -176,40 +170,40 @@ def get_weather(session, lat, lon, activity_start, duration_seconds, retries=3):
     return empty
 
 
-# ---------- Incremental rebuilds ----------
 def load_previous():
-    """Rows from earlier builds (and any interrupted run), keyed by Filename."""
+    '''Load previous output and checkpoint rows keyed by filename'''
     frames = [pd.read_csv(path) for path in (OUTPUT_PATH, PARTIAL_PATH) if os.path.exists(path)]
     if not frames:
         return {}
     previous = pd.concat(frames, ignore_index=True)
     if 'Filename' not in previous.columns:
         return {}
-    # The checkpoint is listed last, so it wins over the older output
+    # Prefer checkpoint rows over older output rows
     previous = previous.drop_duplicates('Filename', keep='last')
     return previous.set_index('Filename').to_dict('index')
 
 
 def settings_match(prev, settings):
+    '''Check whether the previous heart rate settings match the current settings'''
     return all(prev.get(key) == value for key, value in settings.items())
 
 
 def is_current(prev, is_run, settings):
-    """True if a previous row can be reused as-is."""
+    '''Check whether a previous activity row can be reused'''
     if prev is None:
         return False
-    if pd.isna(prev.get('trimp')) or pd.isna(prev.get('local_tz')):    # failed last time: retry
+    if pd.isna(prev.get('trimp')) or pd.isna(prev.get('local_tz')):  # Retry previously failed processing
         return False
-    if not settings_match(prev, settings):                              # HR settings changed
+    if not settings_match(prev, settings):
         return False
     if is_run and prev.get('has_gps') == 1:
-        if any(pd.isna(prev.get(col)) for col in WEATHER_COLUMNS):      # weather fetch failed: retry
+        if any(pd.isna(prev.get(col)) for col in WEATHER_COLUMNS):  # Retry failed weather requests
             return False
     return True
 
 
 def save_csv(df, results, path):
-    """Write the rows processed so far. Atomic, so a crash mid-write can't corrupt the file."""
+    '''Save processed activity data to a CSV file using an atomic write'''
     if not results:
         return
     extras = pd.DataFrame.from_dict(results, orient='index')
@@ -221,14 +215,14 @@ def save_csv(df, results, path):
     os.replace(tmp_path, path)
 
 
-# ---------- Per-activity processing ----------
 def refine_row(row, prev, tzf, session, settings):
+    '''Process an individual activity to determine its local time GPS availability TRIMP and weather conditions'''
     filename = row['Filename']
     activity_type = str(row['Activity Type'])
     is_run = activity_type in config.RUN_TYPES
     is_strength = activity_type in config.STRENGTH_TYPES
 
-    # One parse per file: TRIMP and the start coordinate both come from it
+    # Reuse the same parsed recording for TRIMP and GPS coordinates
     try:
         recording = read_recording(filename)
         parsed_ok = True
@@ -244,7 +238,7 @@ def refine_row(row, prev, tzf, session, settings):
 
     trimp = get_trimp_for_row(row, recording)
     if not parsed_ok and not is_strength:
-        trimp = np.nan    # unknown, not zero: left blank so the next run retries it
+        trimp = np.nan  # Leave TRIMP missing so the next run retries it
 
     weather = {col: np.nan for col in WEATHER_COLUMNS}
     if is_run and has_gps:
@@ -257,7 +251,7 @@ def refine_row(row, prev, tzf, session, settings):
                 duration = row.get('Moving Time')
             fetched = get_weather(session, lat, lon, localized, 0 if pd.isna(duration) else duration)
             weather = dict(zip(WEATHER_COLUMNS, (fetched['temp'], fetched['humidity'], fetched['wind'])))
-            time.sleep(0.1)    # respect rate limits
+            time.sleep(0.1)  # Respect API rate limits
 
     return {
         'Activity Date': None if pd.isna(localized) else str(localized),
@@ -285,10 +279,10 @@ def main():
     reused = fresh = 0
 
     try:
-        with requests.Session() as session:    # persistent connection for weather calls
+        with requests.Session() as session:  # Reuse the connection for weather requests
             for index, row in tqdm(df.iterrows(), total=len(df), desc='Processing activities'):
                 is_run = str(row['Activity Type']).lower() in config.RUN_TYPES
-                style = classify_style(row) if is_run else 'Unknown'    
+                style = classify_style(row) if is_run else 'Unknown'
                 prev = previous.get(row['Filename'])
 
                 if is_current(prev, is_run, settings):
