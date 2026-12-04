@@ -10,6 +10,7 @@ def calc_trimps(
     hr_rest=config.DEFAULT_HR_REST,
     gender=config.DEFAULT_GENDER,
 ):
+    '''Calculate TRIMP from recorded heart rate and time intervals'''
     if df.empty or 'heart_rate' not in df or 'timestamp' not in df:
         return 0.0
 
@@ -29,6 +30,7 @@ def calc_trimps(
 
 
 def get_trimp_for_row(row, time_series_df=None):
+    '''Calculate activity TRIMP from strength training duration or recorded heart rate'''
     if row['Activity Type'] in config.STRENGTH_TYPES:
         return (row['Moving Time'] / 3600) * config.STRENGTH_TRIMP_PER_HOUR
 
@@ -39,6 +41,7 @@ def get_trimp_for_row(row, time_series_df=None):
 
 
 def parse_granular(df):
+    '''Aggregate daily TRIMP and calculate fitness fatigue and training stress balance'''
     daily = df.groupby(df['Activity Date'].dt.normalize())['trimp'].sum()
     daily = daily[daily > 0].rename('trimps')
 
@@ -55,7 +58,7 @@ def parse_granular(df):
 
 
 def compute_heat_index(temp_c, rh):
-    """Calculate the NWS heat index in Celsius from Celsius and percent humidity."""
+    '''Calculate the NWS heat index in Celsius from temperature and relative humidity'''
     temp_f = np.asarray(temp_c, dtype=float) * 9 / 5 + 32
     rh = np.asarray(rh, dtype=float)
 
@@ -70,7 +73,7 @@ def compute_heat_index(temp_c, rh):
     )
 
     low_humidity = (rh < 13) & (temp_f >= 80) & (temp_f <= 112)
-    # np.where evaluates both branches, so keep the square-root input valid.
+    # NumPy evaluates both branches so keep the square root input valid
     dry_factor = np.sqrt(np.maximum(0, (17 - np.abs(temp_f - 95)) / 17))
     dry_adjustment = np.where(low_humidity, (13 - rh) / 4 * dry_factor, 0.0)
 
@@ -86,7 +89,7 @@ def compute_heat_index(temp_c, rh):
 
 
 def get_steady_runs(summary_df):
-    """Steady-state runs with every field the analysis pages need."""
+    '''Select valid steady state runs and calculate aerobic efficiency duration and distance'''
     runs = summary_df.loc[
         (summary_df['Activity Type'].isin(config.RUN_TYPES)) & (summary_df['workout_style'] == 'Steady State')
     ]
@@ -108,6 +111,7 @@ def get_steady_runs(summary_df):
 
 
 def name_clusters(df):
+    '''Name run clusters based on distance and heart rate reserve fraction'''
     med_dist = df['distance_km'].median()
     med_hrr = df['hrr'].median()
     means = df.groupby('Cluster')[['distance_km', 'hrr']].mean()
@@ -123,6 +127,7 @@ def name_clusters(df):
 
 
 def clean_numeric(values):
+    '''Convert values to numeric and replace invalid or infinite values with NaN'''
     if isinstance(values, pd.DataFrame):
         numeric = values.apply(pd.to_numeric, errors='coerce')
     else:
@@ -131,7 +136,7 @@ def clean_numeric(values):
 
 
 def rolling_average(frame, value_col, date_col, *, window=None, group_col=None):
-    """Return chronological rolling means aligned to the input rows."""
+    '''Calculate chronological rolling averages aligned to the original rows with optional grouping'''
     if window is None:
         window = config.BASELINE_WINDOW
 
@@ -162,6 +167,7 @@ def rolling_average(frame, value_col, date_col, *, window=None, group_col=None):
 
 
 def heart_rate_reserve(hr_max=None, hr_rest=None):
+    '''Calculate the difference between maximum and resting heart rate'''
     if hr_max is None:
         hr_max = config.DEFAULT_HR_MAX
     if hr_rest is None:
@@ -170,15 +176,18 @@ def heart_rate_reserve(hr_max=None, hr_rest=None):
 
 
 def hrr_fraction(heart_rate, hr_max=None, hr_rest=None):
+    '''Calculate heart rate as a fraction of heart rate reserve above resting heart rate'''
     if hr_rest is None:
         hr_rest = config.DEFAULT_HR_REST
     return (heart_rate - hr_rest) / heart_rate_reserve(hr_max, hr_rest)
 
 
 def tsb_zone(value):
+    '''Return the training stress balance zone containing the given value'''
     return next(z for z in config.TSB_ZONES if z.lower <= value < z.upper)
 
 
 def format_clock(seconds):
+    '''Format seconds as minutes and seconds'''
     minutes, seconds = divmod(int(seconds), 60)
     return f'{minutes}:{seconds:02d}'
