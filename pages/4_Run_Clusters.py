@@ -19,20 +19,20 @@ CLUSTER = 'Cluster Name'
 FEATURES = ['distance_km', PACE, 'hrr']
 
 
-# Fits K-means for every k and keeps the silhouette score of each valid fit
 @st.cache_data(show_spinner=False)
 def score_clusters(X, max_k):
+    '''Fit KMeans for each candidate cluster count and return valid assignments and silhouette scores'''
     assignments, scores = {}, []
     for k in range(2, max_k + 1):
         labels = KMeans(n_clusters=k, n_init=10, random_state=42).fit_predict(X)
-        if len(np.unique(labels)) == k:    # skip fits where a cluster ended up empty
+        if len(np.unique(labels)) == k:  # Skip fits where fewer clusters than requested are formed
             assignments[k] = labels
             scores.append({'k': k, 'score': silhouette_score(X, labels)})
     return assignments, pd.DataFrame(scores)
 
 
-# % change in mean efficiency: last N days vs the N days before, per cluster
 def recent_change(points):
+    '''Calculate the percentage change in mean efficiency per cluster between the latest and preceding time windows'''
     window = pd.Timedelta(days=config.CLUSTER_RECENT_DAYS)
     cutoff = points['run_time'].max() - window
     recent = points[points['run_time'] > cutoff]
@@ -57,8 +57,7 @@ if summary_df.empty:
     st.info('No activities are available.')
     st.stop()
 
-# ---------- Prepare runs ----------
-runs = get_steady_runs(summary_df)    # adds hrr, aero_ratio, distance_km
+runs = get_steady_runs(summary_df)
 
 if len(runs) < config.KMEANS_MIN_RUNS:
     st.info(
@@ -67,8 +66,7 @@ if len(runs) < config.KMEANS_MIN_RUNS:
     )
     st.stop()
 
-# ---------- Scale, then cluster for every k ----------
-# Scaling puts km, pace and %HRR on the same footing so no feature dominates
+# Scale features to prevent differences in units from dominating clustering
 X = StandardScaler().fit_transform(runs[FEATURES])
 max_k = min(config.KMEANS_MAX_K, len(runs) - 1)
 assignments, scores_df = score_clusters(X, max_k)
@@ -86,7 +84,6 @@ runs['Cluster'] = assignments[k]
 runs[CLUSTER] = runs['Cluster'].map(name_clusters(runs))
 runs['run_time'] = runs['Activity Date']
 
-# ---------- Cluster profiles ----------
 profiles = (
     runs.groupby(CLUSTER)
     .agg(
@@ -102,7 +99,7 @@ profiles = (
 )
 profiles.insert(2, 'Share of runs', profiles['Runs'] / len(runs))
 
-# Same colour per cluster in the table order and in the chart
+# Assign cluster colours in the same order as the profile table
 colors = dict(zip(profiles[CLUSTER], cycle(config.CHART_CATEGORICAL_COLORS)))
 
 st.header('Cluster profiles')
@@ -121,7 +118,6 @@ st.caption(
     'one of the clustering inputs, so the labels are partly defined by heart rate itself.'
 )
 
-# ---------- Efficiency over time ----------
 st.header('Efficiency over time by cluster')
 points = runs[['run_time', CLUSTER, 'aero_ratio']].dropna()
 
@@ -154,7 +150,6 @@ else:
         f'{days}-day comparison above, may partly reflect hotter or cooler conditions rather than fitness.'
     )
 
-# ---------- Choosing k ----------
 with st.expander('Choosing k'):
     st.altair_chart(plot_silhouette(scores_df, best_k, theme=theme), width='stretch')
     st.caption(
