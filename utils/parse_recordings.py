@@ -14,12 +14,12 @@ DEGREES_PER_SEMICIRCLE = 180 / 2**31    # FIT stores coordinates as semicircles
 
 
 def parse_utc(values):
-    """Timestamps from GPS files: always timezone-aware UTC."""
+    '''Convert timestamp values to timezone aware UTC datetimes'''
     return pd.to_datetime(values, format='mixed', errors='coerce', utc=True)
 
 
 def open_activity(filename, mode, **kwargs):
-    """Open an activity file from the data folder, transparently handling .gz."""
+    '''Open an activity file from the data folder with support for gzip compression'''
     path = os.path.join(config.DATA_DIR, filename)
     if not os.path.exists(path):
         raise FileNotFoundError(f'File not found: {path}')
@@ -28,6 +28,7 @@ def open_activity(filename, mode, **kwargs):
 
 
 def gpx_heart_rate(extensions):
+    '''Extract the first valid heart rate value from GPX extensions'''
     for extension in extensions:
         for element in extension.iter():
             if element.tag.rsplit('}', 1)[-1].lower() in ('hr', 'heartrate'):
@@ -39,6 +40,7 @@ def gpx_heart_rate(extensions):
 
 
 def read_gpx(filename):
+    '''Extract timestamps coordinates elevation and heart rate from a GPX file'''
     with open_activity(filename, 'rt', encoding='utf-8') as file:
         gpx = gpxpy.parse(file)
     return [
@@ -54,9 +56,9 @@ def read_gpx(filename):
 
 
 def read_fit(filename):
+    '''Extract timestamps coordinates elevation and heart rate from a FIT file'''
     rows = []
-    # Read all bytes inside the `with`, then parse from memory: works the same
-    # for .fit and .fit.gz and never touches a closed file.
+    # Read into memory so parsing does not depend on an open file
     with open_activity(filename, 'rb') as file:
         fit = FitFile(io.BytesIO(file.read()))
     for record in fit.get_messages('record'):
@@ -80,11 +82,7 @@ def read_fit(filename):
 
 
 def read_recording(filename):
-    """Parse a GPX or FIT file (optionally gzipped) into one DataFrame.
-
-    Columns: timestamp (UTC), latitude, longitude, elevation, heart_rate.
-    Returns None for unsupported file types; raises on missing or corrupt files.
-    """
+    '''Parse a GPX or FIT recording into a DataFrame with UTC timestamps and numeric activity data'''
     name = str(filename).lower()
     if name.endswith(('.gpx', '.gpx.gz')):
         rows = read_gpx(filename)
@@ -101,14 +99,14 @@ def read_recording(filename):
 
 
 def first_coords(recording):
-    """First plausible GPS coordinate in an already-parsed recording."""
+    '''Return the first valid GPS coordinates from a parsed recording'''
     if recording is None or recording.empty:
         return None, None
     gps = recording.dropna(subset=['latitude', 'longitude'])
     gps = gps[
         gps['latitude'].between(-90, 90)
         & gps['longitude'].between(-180, 180)
-        & ~((gps['latitude'] == 0) & (gps['longitude'] == 0))    # (0, 0) = no fix
+        & ~((gps['latitude'] == 0) & (gps['longitude'] == 0))    # Zero latitude and longitude indicate no GPS fix
     ]
     if gps.empty:
         return None, None
