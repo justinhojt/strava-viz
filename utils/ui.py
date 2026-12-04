@@ -1,10 +1,13 @@
 from contextlib import contextmanager
 
 import streamlit as st
+
 import config
+
 
 @contextmanager
 def metric_card(parent, title=None):
+    '''Create a bordered container with an optional title'''
     with parent.container(border=True):
         if title is not None:
             st.header(f'{title}')
@@ -12,6 +15,7 @@ def metric_card(parent, title=None):
 
 
 def metric_cards(items):
+    '''Display metric cards in equally spaced columns'''
     columns = st.columns(len(items), gap='small')
     for column, (label, value) in zip(columns, items):
         with metric_card(column):
@@ -19,6 +23,7 @@ def metric_cards(items):
 
 
 def styled_table(frame, formats, theme, *, highlight_min=None):
+    '''Generate a styled HTML table with optional minimum value highlighting'''
     table = (
         frame.style.hide(axis='index')
         .format(formats, na_rep='—')
@@ -34,6 +39,7 @@ def styled_table(frame, formats, theme, *, highlight_min=None):
             {'selector': 'th:first-child, td:first-child', 'props': 'text-align: left;'},
         ])
     )
+
     if highlight_min is not None:
         table = table.highlight_min(
             axis=1,
@@ -43,11 +49,13 @@ def styled_table(frame, formats, theme, *, highlight_min=None):
                 f"color: {theme['table_highlight_text']}; font-weight: 600;"
             ),
         )
+
     return f'<div style="overflow-x:auto">{table.to_html()}</div>'
 
 
 def setup_page(title='Strava Analytics'):
-    """Apply the shared layout and padding. Must be the first Streamlit call on a page."""
+    '''Configure the page title layout and spacing'''
+    # Must be called before other Streamlit commands on the page
     st.set_page_config(layout='wide', page_title=title)
     st.html('''
     <style>
@@ -60,10 +68,13 @@ def setup_page(title='Strava Analytics'):
 
 
 def get_theme():
+    '''Retrieve theme colors and text color for the active display mode'''
     base = st.get_option('theme.base') or 'light'
     mode = st.context.theme.type or base
     colors = config.CHART_NEUTRALS[mode]
     text = st.get_option(f'theme.{mode}.textColor')
+
     if text is None and mode == base:
         text = st.get_option('theme.textColor')
+
     return {**colors, 'text': text or colors['text']}
