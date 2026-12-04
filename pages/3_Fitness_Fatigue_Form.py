@@ -18,13 +18,12 @@ if summary_df.empty:
     st.info('No training history is available.')
     st.stop()
 
-# Daily CTL / ATL / TSB, from the first to the last day with training load
+# Include every day between the first and last days with training load
 trimps = parse_granular(summary_df)
 if trimps.empty:
     st.info('No daily training load is available.')
     st.stop()
 
-# ---------- Controls ----------
 range_slot, date_slot = st.columns([1.1, 1], gap='medium')
 with range_slot:
     selected_range = st.segmented_control(
@@ -57,7 +56,6 @@ with date_slot:
 selected_date = pd.Timestamp(date)
 day = visible.loc[visible['Date'].eq(selected_date)].iloc[0]
 
-# ---------- KPI cards ----------
 ctl_col, atl_col, tsb_col = st.columns(3, gap='small')
 
 with metric_card(ctl_col):
@@ -80,7 +78,6 @@ st.caption(
     "(the previous day's CTL − ATL)."
 )
 
-# ---------- Charts ----------
 fitness_tab, form_tab = st.tabs(['Fitness and fatigue', 'Training stress balance'])
 with fitness_tab:
     st.altair_chart(
