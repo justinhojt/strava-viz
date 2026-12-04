@@ -2,107 +2,141 @@
 
 **Live demo:** https://justinhojt-stravaviz.streamlit.app/
 
-A locally-hosted Streamlit dashboard that turns a raw Strava bulk export into a set of physiological training insights: cardiovascular adaptation, aerobic efficiency, and long-term fitness/fatigue trends.
+A Streamlit dashboard that turns a Strava bulk export into training insights: aerobic efficiency, the effect of weather on heart rate, run clustering, and long-term fitness/fatigue trends. It is designed to run locally on your own export.
 
 ---
 
-## Key Features
+## Key Findings
 
-### Home — Lifetime Overview
-A macro view of your entire training history: total activities, distance, moving time, calories, elevation gain, longest activity, and weekly consistency averages (activities/week, moving time/week). Includes an interactive activity-type breakdown donut chart, filterable by activity type.
+Example results from 126 steady-state runs (all had usable weather data), recorded in Singapore:
+
+| Metric | Result |
+|---|---|
+| Heat coefficient | +0.26 bpm per 1° heat index (95% CI −0.01 to +0.52) |
+| Fitted HR difference, 25.5 → 35.3 °HI (middle 80% of runs) | +2.5 bpm at the same speed and duration |
+
+Held-out error (mean absolute error in %HRR, converted to bpm, 4 time-ordered folds):
+
+| Model | MAE (bpm) |
+|---|---|
+| Speed only | 5.71 |
+| Speed + heat | 5.65 |
+| Speed + duration | 5.25 |
+| Speed + duration + heat | **5.08** |
+
+- **Heat effect is small.** The interval just touches zero, and adding heat to speed and duration cut held-out error by only 0.17 bpm (better in 3 of 4 folds). The OLS interval assumes independent errors, so it is probably somewhat too narrow.
+- **Run duration matters more than heat.** Adding it cut error by about 0.46 bpm, likely capturing cardiac drift, run type or pacing.
+- **Why the effect may be small here:** heat index in this dataset varies by about 10° across typical runs, so range is not the problem. Plausible reasons include heat acclimatisation, weather measured only at the start point, and noise from fixed HR max/rest values. These are untested.
+- The weather-adjusted efficiency view is therefore a **modest correction**, not a precise one.
+
+---
+
+## Pages
+
+### Home: Lifetime Overview
+Totals for activities, distance, moving time, calories and elevation, plus weekly consistency averages. Includes a monthly distance chart and an activity-type donut chart, filterable by activity type.
 
 ### Activity Viewer
-Drill into second-by-second data for any individual session. Parses `.gpx` and `.fit` (including gzipped variants) to render:
-- A time-in-zone heart rate breakdown (5 zones, based on % of max HR)
-- Heart rate and elevation line charts over the course of the activity
-- Activity-specific KPIs (pace and distance for runs/rides, 100m pace for swims, a flat time-based intensity score for weight training)
+Second-by-second view of a single session, parsed from `.gpx` and `.fit` files (including gzipped variants):
+- Time in each of 5 heart rate zones (% of max HR)
+- Heart rate and elevation charts over elapsed time
+- KPIs by activity type: pace and distance for runs/rides, pace per 100 m for swims, time and training load for weight training
+
+Requires the raw activity files in `data/activities/`. If a file is missing, the page shows a notice and falls back to summary metrics.
 
 ### Aerobic Efficiency Trends
-Isolates steady-state runs (≥15 min moving time) and plots an efficiency ratio (grade-adjusted pace over average heart rate) with a 42-day rolling trend line, so you can see cardiovascular adaptation independent of day-to-day pacing choices.
+Uses steady-state runs of at least 15 minutes.
 
-- **True Fitness (ML-adjusted view):** once you have 50+ steady-state runs with matched weather data, a linear regression model learns your personal heat stress penalty (bpm increase per 1° of heat index) and normalizes every run's heart rate to a standard 28°C / 80% humidity baseline, so adverse weather conditions do not mask genuine fitness gains. Temperature and humidity are combined into a single heat index feature (Rothfusz regression) rather than modeled as two separate variables, since they tend to be collinear in consistently warm/humid climates and their physiological effect on heart rate is multiplicative, not additive.
-- **Note:** the efficiency ratio's directionality (higher = fitter) assumes the underlying "pace" field increases with speed. If your export's pace column instead decreases as you get faster (i.e. is a true time-per-distance pace), the trend line's interpretation should be flipped accordingly.
+**Efficiency = grade-adjusted speed ÷ fraction of heart-rate reserve used (%HRR).** Higher means fitter. It is shown per run with a 42-day rolling average and a comparison against 6 months earlier.
+
+**Raw vs Weather-adjusted view:**
+- A linear model predicts %HRR from speed, run duration and heat index. Heat index combines temperature and humidity into one feature (NWS formula), since the two move together in a warm, humid climate.
+- Each run's %HRR is shifted to a reference of 28°C / 80% humidity, holding speed and duration fixed.
+- Four feature sets (speed only, +heat, +duration, +duration+heat) are compared with 4-fold time-series cross-validation, so every model is tested on runs later than those it trained on.
+- The heat coefficient is reported in bpm per 1° heat index with an OLS 95% interval.
+- Requires at least 50 steady-state runs with usable weather. Raw always uses every eligible run.
+
+### Run Clusters
+K-means groups steady-state runs by distance, grade-adjusted pace and %HRR (standardised). The best *k* (2–6) is chosen by silhouette score and can be overridden. Clusters are named relative to your own medians (e.g. "Long & easy"). The page shows cluster profiles, a 42-day efficiency trend per cluster, and the 90-day change in mean efficiency. Needs at least 20 runs.
 
 ### Fitness, Fatigue & Form
-Implements the Banister TRIMP (Training Impulse) model:
-| Metric | Full Name | Window | Meaning |
+Banister TRIMP model:
+
+| Metric | Name | Window | Meaning |
 |---|---|---|---|
 | **CTL** | Chronic Training Load | 42-day EWMA | Fitness |
 | **ATL** | Acute Training Load | 7-day EWMA | Fatigue |
-| **TSB** | Training Stress Balance | `CTL − ATL` | Form / readiness |
+| **TSB** | Training Stress Balance | previous day's `CTL − ATL` | Form going into the day |
 
-A date slider lets you inspect CTL/ATL/TSB for any day in your training history, with TSB plotted against four zones: Freshness, Maintenance, Optimal Training, and Overtraining Risk.
+CTL and ATL are end-of-day values. TSB uses the previous day's values, so it reflects readiness before that day's training. A range selector and date slider let you inspect any day, with TSB plotted against four zones: Fresh / Recovery, Maintenance, Optimal Training and Overtraining Risk.
 
 ---
 
 ## Data Pipeline
 
-The dashboard reads from a pre-processed CSV (`activities_refined.csv`), built once by `refine_dataset.py` from your raw Strava export:
+`refine_dataset.py` builds `data/activities_refined.csv` from the raw export:
 
-1. **Clean** the raw `activities.csv` — drops rows with no linked activity file, removes constant/duplicate columns.
-2. **Localize timestamps** — extracts the first GPS coordinate from each activity file (without loading the whole file) to resolve the activity's true local timezone, falling back to a fixed offset when no GPS data exists.
-3. **Fetch historical weather** — for runs with GPS data, queries the Open-Meteo archive API and computes a duration-weighted average of temperature, humidity, and wind speed across every hour the run actually spanned (rather than a single hourly snapshot at the start time), so multi-hour runs crossing an hour boundary get accurately blended conditions.
-4. **Classify workout style** — runs are tagged `Steady State` or `Interval` based on the ratio of moving time to elapsed time.
+1. **Clean** `activities.csv`: drop rows with no linked activity file, remove constant and duplicate columns, and keep the distance column in metres.
+2. **Localise timestamps:** find the first GPS coordinate in each activity file to resolve its timezone, falling back to a default timezone when there is no GPS data.
+3. **Compute TRIMP:** parse each activity file in full to compute heart-rate-based training load. Weight training and workouts use a flat 40 TRIMP/hour.
+4. **Fetch weather (runs with GPS only):** query the Open-Meteo archive API at the start point and average temperature, humidity and wind over every hour the run spanned, weighted by overlap.
+5. **Classify workout style:** runs are tagged `Steady State` or `Interval` from moving time ÷ elapsed time (below 0.7 = interval).
 
-Re-run `refine_dataset.py` whenever you add a new Strava export.
+Rebuilds are incremental: unchanged activities are reused, failed parses or weather fetches are retried, and progress is checkpointed so an interrupted run can resume. TRIMP is recomputed if the HR settings in `config.py` change. Re-run it whenever you add a new export.
 
 ---
 
 ## Repository Structure
 
-All UI styling and constants are centralized in `config.py`, and frontend pages are decoupled from backend calculations and charting logic.
-
 ```text
-├── data/                               # Local Strava export data
-│   ├── activities/                     # Individual gpx/fit files
-│   ├── activities.csv                  # Raw Strava bulk export summary
-│   └── activities_refined.csv          # Cleaned dataset with weather & localized timezones
-├── pages/                              # Frontend Streamlit sub-pages
+├── data/
+│   ├── activities/                 # Individual gpx/fit files
+│   ├── activities.csv              # Raw Strava export summary
+│   └── activities_refined.csv      # Cleaned dataset with TRIMP, weather, local timestamps
+├── pages/
 │   ├── 1_Activity_Viewer.py
 │   ├── 2_Aerobic_Efficiency_Trends.py
-│   └── 3_Fitness_Fatigue_Form.py
-├── utils/                              # Core pipeline logic
-│   ├── data_loader.py                  # gpx/fit parsing
-│   ├── functions.py                    # TRIMP score calculations and data transformations
-│   └── plots.py                        # Centralized Altair charting components
-├── .gitignore
-├── Home.py                             # Main Streamlit entry point
-├── README.md
-├── config.py                           # Centralized configuration for UI colors, HR zones, and other constants
-├── refine_dataset.py                   # Pre-processing script: cleans data, standardizes timezones, and fetches historical weather
-└── requirements.txt                    # Python dependencies
+│   ├── 3_Fitness_Fatigue_Form.py
+│   └── 4_Run_Clusters.py
+├── utils/
+│   ├── data_loader.py              # Cached CSV and recording loading
+│   ├── parse_recordings.py         # gpx/fit parsing
+│   ├── functions.py                # TRIMP, CTL/ATL/TSB, heat index, steady-run filter, cluster naming
+│   ├── plots.py                    # Altair charts
+│   └── ui.py                       # Page setup, metric cards, styled tables, theme
+├── Home.py
+├── config.py                       # Colours, HR zones, physiological and model constants
+├── refine_dataset.py
+├── requirements.txt
+└── README.md
 ```
 
 ---
 
 ## Getting Started
 
-1. **Install dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
-2. **Export your Strava data** — request your bulk archive from Strava, then place the export's `activities.csv` and activity files folder into `data/` (matching the structure above).
-3. **Build the refined dataset**
-   ```bash
-   python refine_dataset.py
-   ```
-   This produces `data/activities_refined.csv`. Re-run it any time you add new activities.
-4. **Launch the dashboard**
-   ```bash
-   streamlit run Home.py
-   ```
+1. `pip install -r requirements.txt`
+2. Request your bulk export from Strava and place `activities.csv` and the activity files folder in `data/`.
+3. `python refine_dataset.py`
+4. `streamlit run Home.py`
 
 ---
 
 ## Configuration
 
-Physiological constants in `config.py` drive the TRIMP/CTL/ATL/TSB calculations and should be adjusted to reflect you personally, rather than left at their defaults:
+Edit `config.py` before trusting any load metric:
+- `DEFAULT_HR_MAX`, `DEFAULT_HR_REST`, `DEFAULT_GENDER`: used for TRIMP, %HRR and HR zones. These are fixed estimates, not measured values, and inaccurate ones skew everything downstream.
+- `CTL_DAY_SPAN`, `ATL_DAY_SPAN`: rolling windows (default 42 / 7).
+- `TIMEZONE_FALLBACK`: timezone used for activities without GPS.
+- `ML_*` and `KMEANS_*`: weather-model and clustering settings.
 
-- `DEFAULT_HR_MAX`, `DEFAULT_HR_REST`, `DEFAULT_GENDER` — used in the Banister TRIMP formula; inaccurate values will skew every training-load metric in the dashboard.
-- `CTL_DAY_SPAN`, `ATL_DAY_SPAN` — the rolling windows (in days) for fitness and fatigue; 42/7 are standard defaults but can be tuned.
-- Colors and heart rate zone boundaries are also centralized here for consistent theming across all charts.
+---
 
-**Caveats:**
-- Weather enrichment (and therefore the ML "True Fitness" view) only applies to `Run` activities with GPS data.
-- Weight Training / Workout sessions don't get a heart-rate-derived TRIMP score — the model instead assumes a flat 40 TRIMP/hour, since HR tends to underestimate strength-training effort.
-- **The heat coefficient is associative, not causal.** It estimates how heart rate relates to heat index at a given pace, but it may also absorb other things that vary alongside heat, such as fitness changes over time or time of day (morning vs evening runs). Treat it as a rough personal estimate, not a precise physiological constant.
+## Limitations
+
+- Weather enrichment and the weather-adjusted view apply only to `Run` / `Trail Run` activities with GPS data.
+- Weather is hourly air conditions at the start point. It does not capture sun exposure, wind on the route, or changes during the run.
+- The heat coefficient is **associative, not causal**. It may absorb fitness drift or time-of-day effects.
+- The OLS interval is probably too narrow because runs are not independent.
+- Cluster labels ("easy"/"hard") are relative to your own median, and %HRR is one of the clustering inputs.
+- Weight training uses a flat TRIMP rate because heart rate underestimates strength effort.
