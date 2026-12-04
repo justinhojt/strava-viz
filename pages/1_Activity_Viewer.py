@@ -13,12 +13,14 @@ log = logging.getLogger(__name__)
 
 
 def optional_metric(value, format_string):
+    '''Format a metric value or return a placeholder when the value is missing'''
     return format_string.format(value) if pd.notna(value) else '—'
 
 
 def prepare_series(recorded):
-    """Clean timestamps and mark elapsed time and recording gaps for the plots."""
+    '''Clean recording timestamps and calculate elapsed time and recording segments'''
     series = recorded.copy()
+
     if 'timestamp' not in series:
         return series.iloc[:0]
 
@@ -33,11 +35,12 @@ def prepare_series(recorded):
     for field in ('heart_rate', 'elevation'):
         if field in series:
             series[field] = pd.to_numeric(series[field], errors='coerce')
+
     return series
 
 
 def load_series(filename):
-    """Return (series, notice). series is None when the recording can't be used."""
+    '''Load and prepare an activity recording or return a notice when it is unavailable'''
     try:
         recorded = load_recording(filename)
     except FileNotFoundError:
@@ -50,11 +53,12 @@ def load_series(filename):
         return None, 'This session needs a GPX or FIT activity file to show charts.'
     if recorded.empty:
         return None, 'The activity file contains no recorded samples.'
+
     return prepare_series(recorded), None
 
 
 def zone_bands_and_minutes(series):
-    """Return zone bands (for shading) and minutes spent in each zone."""
+    '''Calculate heart rate zone boundaries and minutes spent in each zone'''
     labels = list(config.HR_ZONE_LABELS)
     edges = [pct * config.DEFAULT_HR_MAX for pct in config.HR_ZONE_PCT_BOUNDARIES]
     bands = pd.DataFrame({'Zone': labels, 'Lower': edges[:-1], 'Upper': edges[1:]})
@@ -67,10 +71,12 @@ def zone_bands_and_minutes(series):
         gap_seconds.groupby(zone, observed=False).sum().div(60)
         .rename_axis('Zone').reset_index(name='Minutes')
     )
+
     return labels, bands, minutes
 
 
 def build_metrics(session, selected_type, trimp):
+    '''Build formatted session metrics and determine the number of display columns'''
     moving = session['Moving Time']
     distance = session['Distance']
     moving_label = format_clock(moving) if pd.notna(moving) else '—'
@@ -94,6 +100,7 @@ def build_metrics(session, selected_type, trimp):
         optional_metric(distance, '{:,.0f} m') if swim
         else optional_metric(distance / 1000, '{:,.2f} km')
     )
+
     return [
         ('Distance', distance_label),
         ('Moving time', moving_label),
@@ -105,9 +112,9 @@ def build_metrics(session, selected_type, trimp):
 setup_page()
 theme = get_theme()
 
-# ---------- Sidebar: choose activity ----------
 summary = get_summary()
 activity_types = summary['Activity Type'].dropna().unique() if not summary.empty else []
+
 if len(activity_types) == 0:
     st.info('No activities are available.')
     st.stop()
@@ -122,6 +129,7 @@ choices = dates.dt.strftime('%Y-%m-%d').fillna('Date unavailable') + ' · ' + na
 
 duplicate = choices.duplicated(keep=False)
 if duplicate.any():
+    # Number duplicate labels to distinguish sessions with the same date and name
     occurrence = choices.groupby(choices, sort=False).cumcount() + 1
     choices.loc[duplicate] += ' (' + occurrence.loc[duplicate].astype(str) + ')'
 
@@ -132,21 +140,20 @@ session = sessions.iloc[selected]
 date, name = dates.iloc[selected], names.iloc[selected]
 st.title(f'{name}, {date.day} {date:%b %Y}' if pd.notna(date) else name)
 
-# ---------- Load data ----------
 with st.spinner('Loading session data…'):
     series, notice = load_series(session['Filename'])
+
 if notice:
     st.info(notice)
 
 has_hr = series is not None and 'heart_rate' in series and series['heart_rate'].notna().any()
 has_elevation = series is not None and 'elevation' in series and series['elevation'].notna().any()
 
-# Same saved value page 3 uses. Missing or zero means no usable load.
+# Use the same saved TRIMP as page 3 and treat missing or zero values as unavailable
 trimp = session.get('trimp')
 trimp = trimp if pd.notna(trimp) and trimp > 0 else None
 metrics, metric_columns = build_metrics(session, selected_type, trimp)
 
-# ---------- Layout ----------
 kpis, time_in_zones = st.columns(2, gap='small')
 
 with metric_card(kpis, 'Session metrics'):
