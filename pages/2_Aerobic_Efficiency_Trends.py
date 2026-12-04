@@ -18,7 +18,7 @@ from utils.plots import plot_aero, plot_heat_effect, plot_prediction_error
 from utils.ui import get_theme, metric_cards, setup_page, styled_table
 
 
-# The export's "Pace" column is grade-adjusted speed, so the page calls it speed
+# The export labels grade adjusted speed as pace
 SPEED = 'Average Grade Adjusted Pace'
 WEATHER = ['temperature_2m', 'relative_humidity_2m']
 SPEED_ONLY = 'Speed only'
@@ -31,13 +31,13 @@ FEATURE_SETS = {
     FULL: [SPEED, 'duration_min', 'heat_index'],
 }
 HRR_RANGE = heart_rate_reserve()
-HI = '°HI'    # the one heat-index unit used on this page (matches the plot axis)
+HI = '°HI'
 MIN_MINUTES = config.STEADY_MIN_MOVING_SECONDS // 60
 COMPARE_MONTHS = config.EFFICIENCY_COMPARE_MONTHS
 
 
 def heat_verdict(coef, low, high, gain, helped, folds):
-    """Plain-language summary of the heat effect, without overclaiming."""
+    '''Summarise the estimated heat effect and its impact on prediction error'''
     size = f'{coef:+.2f} bpm per {HI}'
     if gain > 0:
         cv = f'Adding heat lowered held-out error by {gain:.2f} bpm (better in {helped} of {folds} folds).'
@@ -67,8 +67,7 @@ if summary_df.empty:
     st.info('No activities are available.')
     st.stop()
 
-# ---------- Prepare eligible runs ----------
-# Activity Date is already local wall-clock time, so it is used as is (same as the other pages)
+# Activity dates are already expressed in local time
 eligible = get_steady_runs(summary_df)
 if eligible.empty:
     st.info('No steady-state runs had enough data to plot aerobic efficiency.')
@@ -76,7 +75,6 @@ if eligible.empty:
 
 eligible[WEATHER] = clean_numeric(eligible.reindex(columns=WEATHER))
 
-# Runs with usable weather, in chronological order
 ml_df = eligible.dropna(subset=WEATHER).copy()
 if not ml_df.empty:
     ml_df['heat_index'] = clean_numeric(
@@ -90,10 +88,9 @@ n_splits = config.ML_CV_SPLITS
 timestamp_ids, timestamps = pd.factorize(ml_df['Activity Date'])
 model_trained = False
 
-# ---------- Time-series CV, final fit, weather adjustment ----------
 if n_samples >= config.ML_MIN_SAMPLES and len(timestamps) > n_splits:
     fold_rows = []
-    # Split on unique timestamps so runs with identical times stay together
+    # Split on unique timestamps to keep simultaneous runs in the same fold
     for train_times, test_times in TimeSeriesSplit(n_splits=n_splits).split(timestamps):
         train = ml_df.loc[np.isin(timestamp_ids, train_times)]
         test = ml_df.loc[np.isin(timestamp_ids, test_times)]
@@ -108,10 +105,10 @@ if n_samples >= config.ML_MIN_SAMPLES and len(timestamps) > n_splits:
     fold_mae = pd.DataFrame(fold_rows)
     fold_mae.index = pd.RangeIndex(1, len(fold_mae) + 1, name='Fold')
     mean_mae = fold_mae.mean()
-    heat_gain = fold_mae[SPEED_DURATION] - fold_mae[FULL]    # positive favours adding heat
+    heat_gain = fold_mae[SPEED_DURATION] - fold_mae[FULL]  # Positive values favour adding heat
     helped = int(heat_gain.round(2).gt(0).sum())
 
-    # Final fit on all runs: sklearn for adjustment, statsmodels for the interval
+    # Use sklearn for weather adjustment and statsmodels for the confidence interval
     X = ml_df[FEATURE_SETS[FULL]]
     y = ml_df['hrr']
     model = LinearRegression().fit(X, y)
@@ -127,7 +124,7 @@ if n_samples >= config.ML_MIN_SAMPLES and len(timestamps) > n_splits:
         coef_heat_bpm = ols.params['heat_index'] * HRR_RANGE
         ci_low, ci_high = ols.conf_int().loc['heat_index'] * HRR_RANGE
 
-    # Shift each run's actual %HRR by the modelled heat effect (keeps its residual)
+    # Adjust the heart rate reserve fraction for heat while preserving each run residual
     standard_temp = config.ML_BASELINE_TEMP_C
     standard_hum = config.ML_BASELINE_HUMIDITY
     standard_heat_index = float(compute_heat_index(standard_temp, standard_hum))
@@ -136,14 +133,13 @@ if n_samples >= config.ML_MIN_SAMPLES and len(timestamps) > n_splits:
     X_standard['heat_index'] = standard_heat_index
     ml_df['adjusted_hrr'] = y + (model.predict(X_standard) - model.predict(X))
 
-    # Same %HRR floor as the raw runs: below it the ratio would blow up
+    # Exclude low heart rate reserve fractions to avoid inflated efficiency ratios
     matched_runs = ml_df[ml_df['adjusted_hrr'] > config.MIN_HRR_FRACTION].copy()
     matched_runs['adjusted_aero_ratio'] = matched_runs[SPEED] / matched_runs['adjusted_hrr']
     model_trained = True
 
-# ---------- Choose which runs and metric to plot ----------
-# Raw always uses every eligible run, so the headline trend never depends on whether the
-# weather model trained. Weather-adjusted can only use runs with usable weather.
+# Raw includes all eligible runs regardless of whether the weather model is trained
+# Weather adjustment requires usable weather data
 kpi_slot = st.container()
 view = 'Raw'
 
@@ -173,7 +169,6 @@ runs = (
     .copy()
 )
 
-# ---------- KPIs ----------
 latest_ratio = change = np.nan
 if not runs.empty:
     window = pd.Timedelta(config.BASELINE_WINDOW)
@@ -197,7 +192,6 @@ with kpi_slot:
         ('Runs in view', f'{len(runs):,}'),
     ])
 
-# ---------- Main chart ----------
 if runs.empty:
     st.info('No steady-state runs had enough data to plot aerobic efficiency.')
 else:
@@ -217,7 +211,6 @@ else:
             f'{len(matched_runs):,} of them.'
         )
 
-# ---------- Heat model comparison ----------
 if model_trained:
     st.header('Heat index model comparison')
     st.caption(
@@ -251,7 +244,7 @@ if model_trained:
     with heat_panel:
         st.subheader('Heart rate vs. heat index')
         if heat_ci_available:
-            # Put every run at the median speed and duration, keeping its residual
+            # Hold speed and duration at their medians while preserving each run residual
             reference = design.copy()
             reference[SPEED] = design[SPEED].median()
             reference['duration_min'] = design['duration_min'].median()
@@ -298,7 +291,6 @@ else:
         f'across at least {n_splits + 1} distinct start times. {n_samples} runs currently qualify.'
     )
 
-# ---------- Methodology ----------
 with st.expander('Aerobic efficiency methodology'):
     st.markdown(
         'Aerobic efficiency divides grade-adjusted speed by the fraction of heart-rate reserve used:'
