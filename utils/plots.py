@@ -11,6 +11,7 @@ CLUSTER = 'Cluster Name'
 
 
 def style_chart(chart, theme, *, height, legend_orient='bottom'):
+    '''Apply shared chart styling using the specified theme height and legend orientation'''
     font = config.CHART_FONT
     direction = 'vertical' if legend_orient in ('left', 'right') else 'horizontal'
     return (
@@ -29,8 +30,8 @@ def style_chart(chart, theme, *, height, legend_orient='bottom'):
     )
 
 
-# ---------- Home ----------
 def plot_donut(df, *, theme):
+    '''Plot the distribution of activity types with counts and percentage shares'''
     counts = (
         df['Activity Type'].astype('string').fillna('Unspecified').value_counts()
         .rename_axis('Activity')
@@ -93,6 +94,7 @@ def plot_donut(df, *, theme):
 
 
 def plot_monthly_distance(distance_runs, months, *, theme):
+    '''Plot total distance for each month including months without activities'''
     monthly = (
         distance_runs.assign(
             Month=distance_runs['Activity Date'].dt.to_period('M').dt.to_timestamp(),
@@ -119,8 +121,8 @@ def plot_monthly_distance(distance_runs, months, *, theme):
     return style_chart(chart, theme, height=HEIGHT['compact'])
 
 
-# ---------- Activity viewer ----------
 def _elapsed_axis(duration):
+    '''Create an elapsed time axis with tick intervals based on activity duration'''
     if duration < 60:
         step = max(1, math.ceil(duration / 5))
     elif duration < 300:
@@ -139,6 +141,7 @@ def _elapsed_axis(duration):
 
 
 def _hr_zone_color(labels):
+    '''Create a color encoding for heart rate zones'''
     return alt.Color(
         'Zone:N',
         scale=alt.Scale(domain=list(labels), range=list(config.HR_ZONE_COLORS)),
@@ -147,13 +150,13 @@ def _hr_zone_color(labels):
 
 
 def _plot_activity_series(data, metric, unit, *, theme, bands=None):
-    """Draw recorded segments and dotted connections across gaps."""
+    '''Plot recorded activity segments with dotted connections across gaps and optional zone shading'''
     data = data.sort_values('Elapsed seconds', kind='stable')
     segments = (
         data['segment_id'] if 'segment_id' in data
         else data['Elapsed seconds'].diff().gt(config.MAX_GAP_SECONDS).cumsum()
     )
-    # A sensor can miss readings even while the recording itself continues.
+    # Missing sensor readings also split continuous recording segments
     samples = data[['Elapsed seconds', 'Elapsed', metric]].assign(
         plot_segment=segments + data[metric].isna().cumsum(),
     ).dropna(subset=[metric])
@@ -216,16 +219,19 @@ def _plot_activity_series(data, metric, unit, *, theme, bands=None):
 
 
 def plot_hr_series(df, *, theme, bands=None):
+    '''Plot heart rate over elapsed time with optional heart rate zone shading'''
     return _plot_activity_series(
         df, 'heart_rate', 'Heart rate (bpm)', theme=theme, bands=bands,
     )
 
 
 def plot_ele_series(df, *, theme):
+    '''Plot elevation over elapsed time'''
     return _plot_activity_series(df, 'elevation', 'Elevation (m)', theme=theme)
 
 
 def plot_hr_zones(zone_counts, labels, *, theme):
+    '''Plot the time spent in each heart rate zone'''
     zones = zone_counts.assign(
         Label=zone_counts['Minutes'].map(lambda minutes: f'{minutes:.1f} min'),
     )
@@ -245,9 +251,8 @@ def plot_hr_zones(zone_counts, labels, *, theme):
     return style_chart(bars + values, theme, height=30 * len(labels))
 
 
-# ---------- Aerobic efficiency ----------
 def plot_aero(runs, *, theme):
-    """`runs` needs: Date, Efficiency ratio, Rolling average."""
+    '''Plot individual run efficiency ratios and their rolling average over time'''
     average_label = f'{config.BASELINE_LABEL} average'
     trend = (
         runs.sort_values('Date', kind='stable')
@@ -309,12 +314,13 @@ def plot_aero(runs, *, theme):
 
 
 def plot_prediction_error(mean_mae, *, theme):
+    '''Compare mean absolute prediction errors and highlight the lowest displayed error'''
     errors = mean_mae.rename_axis('Model').reset_index(name='MAE')
     errors['Label'] = errors['MAE'].map('{:.2f}'.format)
     displayed = errors['MAE'].round(2)
     errors['Lowest error'] = displayed.eq(displayed.min())
 
-    # Reserve room for the longest label, so nothing is truncated
+    # Reserve enough space to prevent truncation of the longest label
     label_width = errors['Model'].str.len().max() * 6.5 + 8
 
     base = alt.Chart(errors).encode(
@@ -341,6 +347,7 @@ def plot_prediction_error(mean_mae, *, theme):
 
 
 def plot_heat_effect(heat_index, adjusted_bpm, fitted_bpm, *, theme):
+    '''Plot adjusted heart rate and fitted heart rate against heat index'''
     points = pd.DataFrame({
         'Heat index': heat_index.to_numpy(),
         'Heart rate': adjusted_bpm.to_numpy(),
@@ -367,8 +374,8 @@ def plot_heat_effect(heat_index, adjusted_bpm, fitted_bpm, *, theme):
     return style_chart(dots + line, theme, height=HEIGHT['standard'])
 
 
-# ---------- Fitness, fatigue & form ----------
 def _load_date_axis():
+    '''Create a shared date axis for training load charts'''
     return alt.X(
         'Date:T', title=None,
         axis=alt.Axis(format='%d %b %y', tickCount=7, labelOverlap='greedy', grid=False),
@@ -376,12 +383,14 @@ def _load_date_axis():
 
 
 def _date_marker(selected_date, x, theme):
+    '''Create a vertical reference line for the selected date'''
     return alt.Chart(pd.DataFrame({'Date': [pd.Timestamp(selected_date)]})).mark_rule(
         color=theme['text'], strokeDash=[4, 4], strokeWidth=1.5, opacity=0.7,
     ).encode(x=x)
 
 
 def plot_fitness_fatigue(days, selected_date=None, *, theme):
+    '''Plot fitness and fatigue over time with an optional selected date marker'''
     metrics = ['Fitness (CTL)', 'Fatigue (ATL)']
     data = (
         days[['Date', 'CTL', 'ATL']]
@@ -408,11 +417,12 @@ def plot_fitness_fatigue(days, selected_date=None, *, theme):
 
 
 def plot_tsb_zones(days, selected_date=None, *, theme):
+    '''Plot training stress balance over shaded form zones with an optional selected date marker'''
     data = days[['Date', 'TSB']]
     values = data['TSB'].dropna()
 
     zones = config.TSB_ZONES
-    balance = zones[-1].lower    # the line between "maintenance" and "fresh"
+    balance = zones[-1].lower  # Boundary between maintenance and fresh zones
     low = high = balance
     if not values.empty:
         low, high = min(values.min(), balance), max(values.max(), balance)
@@ -455,9 +465,8 @@ def plot_tsb_zones(days, selected_date=None, *, theme):
     return style_chart(chart + trace, theme, height=HEIGHT['tall'])
 
 
-# ---------- Run clusters ----------
 def plot_cluster_efficiency(points, colors, *, theme):
-    """`points` needs: run_time, aero_ratio, rolling_ratio, Cluster Name."""
+    '''Plot individual run efficiency ratios and rolling averages by cluster'''
     average_label = f'{config.BASELINE_LABEL} average'
     trend = (
         points.sort_values('run_time', kind='stable')
@@ -500,6 +509,7 @@ def plot_cluster_efficiency(points, colors, *, theme):
 
 
 def plot_silhouette(scores, best_k, *, theme):
+    '''Plot silhouette scores by cluster count and highlight the selected cluster count'''
     base = alt.Chart(scores).encode(
         x=alt.X(
             'k:Q', title='Number of clusters (k)',
