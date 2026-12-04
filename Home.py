@@ -8,13 +8,14 @@ from utils.ui import metric_card, setup_page, get_theme
 
 
 def hours_and_minutes(seconds):
+    '''Format seconds as hours and minutes'''
     minutes = int(seconds // 60)
     hours, minutes = divmod(minutes, 60)
     return f'{hours:,}h {minutes}m'
 
 
 def column_sum(df, column):
-    """Sum a numeric column, returning 0 if the export doesn't have it."""
+    '''Sum numeric values in a column or return 0 if the column is missing'''
     if column not in df:
         return 0
     return pd.to_numeric(df[column], errors='coerce').sum()
@@ -23,7 +24,7 @@ def column_sum(df, column):
 setup_page()
 theme = get_theme()
 
-# Load data (cached with st.cache_data, shared with the other pages)
+# Cached data is shared across pages
 data = get_summary()
 
 archive_start = data['Activity Date'].min()
@@ -38,12 +39,10 @@ if pd.notna(archive_start):
 else:
     st.caption('Strava export')
 
-# Sidebar filter
 activity_types = ['All', *sorted(data['Activity Type'].dropna().unique())]
 selected_type = st.sidebar.selectbox('Activity type', activity_types)
 filtered = data if selected_type == 'All' else data[data['Activity Type'] == selected_type]
 
-# Distance (exclude non-distance activities)
 distances = filtered.loc[
     ~filtered['Activity Type'].isin(config.NON_DISTANCE_TYPES),
     ['Activity Date', 'Distance'],
@@ -52,12 +51,10 @@ distances['Distance km'] = pd.to_numeric(distances['Distance'], errors='coerce')
 total_km = distances['Distance km'].sum()
 longest_km = distances['Distance km'].max() if distances['Distance km'].notna().any() else 0
 
-# Totals
 total_seconds = column_sum(filtered, 'Moving Time')
 calories = column_sum(filtered, 'Calories')
 elevation = column_sum(filtered, 'Elevation Gain')
 
-# Weekly consistency
 activities_per_week = 0
 seconds_per_week = 0
 dates = filtered['Activity Date'].dropna()
@@ -66,7 +63,6 @@ if len(dates) > 1:
     activities_per_week = len(filtered) / weeks if weeks > 0 else len(filtered)
     seconds_per_week = total_seconds / weeks if weeks > 0 else total_seconds
 
-# KPI cards
 volume, consistency = st.columns(2, gap='small')
 with metric_card(volume, 'Training volume'):
     first, second = st.columns(2)
@@ -82,7 +78,6 @@ with metric_card(consistency, 'Performance and consistency'):
     first.metric('Moving time / week', hours_and_minutes(seconds_per_week))
     second.metric('Activities / week', f'{activities_per_week:.1f}')
 
-# Charts
 trend, mix = st.columns([1.35, 1], gap='medium')
 with trend:
     st.header('Monthly distance')
@@ -92,7 +87,8 @@ with trend:
     else:
         months = pd.period_range(archive_start, archive_end, freq='M').to_timestamp()
         st.altair_chart(
-            plot_monthly_distance(dated_distances, months, theme=theme), width='stretch',
+            plot_monthly_distance(dated_distances, months, theme=theme),
+            width='stretch',
         )
 
 with mix:
