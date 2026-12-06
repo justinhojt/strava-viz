@@ -57,7 +57,7 @@ Uses steady-state runs of at least 15 minutes.
 - Requires at least 50 steady-state runs with usable weather. Raw always uses every eligible run.
 
 ### Run Clusters
-K-means groups steady-state runs by distance, grade-adjusted pace and %HRR (standardised). The best *k* (2–6) is chosen by silhouette score and can be overridden. Clusters are named relative to your own medians (e.g. "Long & easy"). The page shows cluster profiles, a 42-day efficiency trend per cluster, and the 90-day change in mean efficiency. Needs at least 20 runs.
+K-means groups steady-state runs by distance, grade-adjusted pace and %HRR (standardised). The best *k* (2–6) is chosen by silhouette score, a heuristic that compares within-cluster tightness to separation from the nearest other cluster. Clusters describe typical run types, not distinct groups. Clusters are named relative to your own medians (e.g. "Long & easy" relative to that particular export data). The page shows cluster profiles, a 42-day efficiency trend per cluster, and the 90-day change in mean efficiency. Needs at least 20 runs.
 
 ### Fitness, Fatigue & Form
 Banister TRIMP model:
