@@ -40,7 +40,7 @@ Totals for activities, distance, moving time, calories and elevation, plus weekl
 Second-by-second view of a single session, parsed from `.gpx` and `.fit` files (including gzipped variants):
 - Time in each of 5 heart rate zones (% of max HR)
 - Heart rate and elevation charts over elapsed time
-- KPIs by activity type: pace and distance for runs/rides, pace per 100 m for swims, time and training load for weight training
+- KPIs: Moving time, distance, pace, average heart rate, maximum heart rate and training load (where applicable to activity type)
 
 Requires the raw activity files in `data/activities/`. If a file is missing, the page shows a notice and falls back to summary metrics.
 
