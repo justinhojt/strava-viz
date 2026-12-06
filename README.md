@@ -50,7 +50,7 @@ Uses steady-state runs of at least 15 minutes.
 **Efficiency = grade-adjusted speed ÷ fraction of heart-rate reserve used (%HRR).** Higher means fitter. It is shown per run with a 42-day rolling average and a comparison against 6 months earlier.
 
 **Raw vs Weather-adjusted view:**
-- A linear model predicts %HRR from speed, run duration and heat index. Heat index combines temperature and humidity into one feature (NWS formula), since the two move together in a warm, humid climate.
+- A multivariate linear model predicts %HRR from speed, run duration and heat index. Heat index combines temperature and humidity into one feature (NWS formula), since the two move together in a warm, humid climate.
 - Each run's %HRR is shifted to a reference of 28°C / 80% humidity, holding speed and duration fixed.
 - Four feature sets (speed only, +heat, +duration, +duration+heat) are compared with 4-fold time-series cross-validation, so every model is tested on runs later than those it trained on.
 - The heat coefficient is reported in bpm per 1° heat index with an OLS 95% interval.
