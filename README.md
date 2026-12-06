@@ -13,7 +13,7 @@ Example results from 126 steady-state runs, recorded in Singapore:
 | Metric | Result |
 |---|---|
 | Heat coefficient | +0.26 bpm per 1° heat index (95% CI −0.01 to +0.52) |
-| 25.5 → 35.3 °HI (middle 80% of runs) | +2.5 bpm at the same speed and duration |
+| 25.5 → 35.3 °HI (coolest 10% to hottest 10% of runs) | +2.5 bpm at the same speed and duration |
 
 Held-out error (mean absolute error in %HRR, converted to bpm, 4 time-ordered folds):
 
