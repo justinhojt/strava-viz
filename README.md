@@ -8,12 +8,12 @@ A Streamlit dashboard that turns a Strava bulk export into training insights: ae
 
 ## Key Findings
 
-Example results from 126 steady-state runs (all had usable weather data), recorded in Singapore:
+Example results from 126 steady-state runs, recorded in Singapore:
 
 | Metric | Result |
 |---|---|
 | Heat coefficient | +0.26 bpm per 1° heat index (95% CI −0.01 to +0.52) |
-| Fitted HR difference, 25.5 → 35.3 °HI (middle 80% of runs) | +2.5 bpm at the same speed and duration |
+| 25.5 → 35.3 °HI (middle 80% of runs) | +2.5 bpm at the same speed and duration |
 
 Held-out error (mean absolute error in %HRR, converted to bpm, 4 time-ordered folds):
 
@@ -25,8 +25,8 @@ Held-out error (mean absolute error in %HRR, converted to bpm, 4 time-ordered fo
 | Speed + duration + heat | **5.08** |
 
 - **Heat effect is small.** The interval just touches zero, and adding heat to speed and duration cut held-out error by only 0.17 bpm (better in 3 of 4 folds). The OLS interval assumes independent errors, so it is probably somewhat too narrow.
-- **Run duration matters more than heat.** Adding it cut error by about 0.46 bpm, likely capturing cardiac drift, run type or pacing.
-- **Why the effect may be small here:** heat index in this dataset varies by about 10° across typical runs, so range is not the problem. Plausible reasons include heat acclimatisation, weather measured only at the start point, and noise from fixed HR max/rest values. These are untested.
+- **Run duration matters more than heat.** Adding it cut error by about 0.46 bpm, likely capturing cardiac drift.
+- **Why the effect may be small here:** heat index in this dataset varies by about 10° across typical runs, so range is not the problem. Plausible (but untested) reasons include heat acclimatisation and weather being measured only at the start point.
 - The weather-adjusted efficiency view is therefore a **modest correction**, not a precise one.
 
 ---
